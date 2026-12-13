@@ -116,7 +116,8 @@ try {
 }
 
 Write-Host "Compressing portable release archive: $ZipPath ..." -ForegroundColor Green
-Compress-Archive -Path $BundleDir -DestinationPath $ZipPath -CompressionLevel Optimal -Force
+& $HostPipPy -c "import os, zipfile; root=r'$BundleDir'; out=r'$ZipPath'; base=os.path.dirname(root); zf=zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6); [zf.write(os.path.join(dp,fn), os.path.relpath(os.path.join(dp,fn), base)) for dp,_,fns in os.walk(root) for fn in fns]; zf.close()"
+if ($LASTEXITCODE -ne 0) { throw "ZIP compression failed!" }
 
 $ZipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 Write-Host "SUCCESS: $ZipPath ($ZipMB MB)" -ForegroundColor Green

@@ -6,7 +6,7 @@
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#installation)
 [![Windows DirectML](https://img.shields.io/badge/Windows-ONNX%20DirectML-0078D6?logo=windows&logoColor=white)](#hardware-compatibility)
-[![AMD AMF](https://img.shields.io/badge/AMD%20AMF-HEVC%20%7C%20AV1%20%7C%20H.264-ED1C24?logo=amd&logoColor=white)](#onnx-models--rx-7800-xt-benchmarks)
+[![GPU Hardware Encoding](https://img.shields.io/badge/HW%20Encode-AMD%20AMF%20%7C%20NVIDIA%20NVENC%20%7C%20Intel%20QSV-ED1C24)](#hardware-compatibility)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Streaming%20Pipe-007808?logo=ffmpeg&logoColor=white)](#pipeline-architecture)
 [![FastAPI](https://img.shields.io/badge/Web%20GUI-FastAPI-009688?logo=fastapi&logoColor=white)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -112,7 +112,7 @@ All models run natively on Windows via **`onnxruntime-directml`** and download a
 
 ### Option A: Portable Windows ZIP (Recommended — Zero Setup!)
 No Python or FFmpeg installation required:
-1. Download **`fpv-analog-upscaler-v1.0.0-win64-portable.zip`** from the [**Latest GitHub Release**](https://github.com/x-actly/fpv-analog-upscaler/releases/latest).
+1. Download **`fpv-analog-upscaler-v1.1.0-win64-portable.zip`** from the [**Latest GitHub Release**](https://github.com/x-actly/fpv-analog-upscaler/releases/latest).
 2. Extract the ZIP anywhere (e.g. `D:\Tools\fpv-analog-upscaler\`).
 3. Double-click **`start_gui.bat`** — the Web GUI opens automatically at **http://127.0.0.1:8765**.
 
@@ -186,10 +186,14 @@ fpv-analog-upscaler models
 
 ## Hardware Compatibility
 
-| GPU Vendor | AI Upscaling / RF Filter / Game Styles | Video Encoding |
+| GPU Vendor (Windows 10 / 11) | AI Upscaling / RF Filter / Game Styles | Hardware Video Encoding |
 | :--- | :--- | :--- |
-| **AMD Radeon (RX 6000 / 7000 / 9000)** | Native DirectML (`onnxruntime-directml`) | Hardware **AMD AMF** (`hevc_amf`, `av1_amf`, `h264_amf`) |
-| **NVIDIA / Intel Arc (Windows DX12)** | Native DirectML (`onnxruntime-directml`) | Automatic fallback to CPU (`libx265` / `libx264`) |
+| **AMD Radeon (RX 5000 / 6000 / 7000 / 9000)** | Native DirectML (`onnxruntime-directml`) | **AMD AMF** (`hevc_amf`, `av1_amf` on RX 7000+, `h264_amf`) |
+| **NVIDIA GeForce (GTX 10/16 & RTX 20/30/40/50)** | Native DirectML (`onnxruntime-directml`) | **NVIDIA NVENC** (`hevc_nvenc`, `av1_nvenc` on RTX 40+, `h264_nvenc`) |
+| **Intel Arc (A/B-Series) & Iris Xe / Core Ultra** | Native DirectML (`onnxruntime-directml`) | **Intel QuickSync QSV** (`hevc_qsv`, `av1_qsv`, `h264_qsv`) |
+| **CPU Only (No DX12 GPU)** | Automatic CPU fallback | Automatic CPU (`libx265` / `libx264`) |
+
+> Built-in presets use **`auto_hevc`** / **`auto_av1`**, automatically selecting the fastest verified hardware encoder on your system. Multi-GPU rigs can select the target DirectML GPU (`GPU 0 / 1 / 2`) in Fine-Tuning.
 
 ---
 

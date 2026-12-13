@@ -34,7 +34,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 ensure_dirs()
 
-app = FastAPI(title="FPV Analog Upscaler (DirectML + AMD AMF)", version="1.0.0")
+app = FastAPI(title="FPV Analog Upscaler (DirectML + AMD AMF / NVIDIA NVENC / Intel QSV)", version="1.1.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 

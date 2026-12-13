@@ -21,7 +21,22 @@ AspectMode = Literal[
     "vertical_9_16_blur",
     "vertical_9_16_crop",
 ]
-EncoderType = Literal["hevc_amf", "av1_amf", "h264_amf", "libx265", "libx264"]
+EncoderType = Literal[
+    "auto_hevc",
+    "auto_av1",
+    "auto_h264",
+    "hevc_amf",
+    "av1_amf",
+    "h264_amf",
+    "hevc_nvenc",
+    "av1_nvenc",
+    "h264_nvenc",
+    "hevc_qsv",
+    "av1_qsv",
+    "h264_qsv",
+    "libx265",
+    "libx264",
+]
 QualityLevel = Literal["balanced", "high", "archival"]
 DeinterlaceMode = Literal["auto", "on", "off", "bob_60fps"]
 DenoiseLevel = Literal["off", "light", "medium", "strong"]
@@ -35,7 +50,7 @@ class UpscaleSettings(BaseModel):
     model_id: str = "realesr-general-x4v3"
     target_resolution: TargetResolution = "1440p"
     aspect_mode: AspectMode = "keep"
-    encoder: EncoderType = "hevc_amf"
+    encoder: EncoderType = "auto_hevc"
     quality: QualityLevel = "high"
     deinterlace: DeinterlaceMode = "auto"
     denoise: DenoiseLevel = "light"
@@ -100,7 +115,7 @@ PRESETS: Dict[PresetId, PresetDefinition] = {
             model_id="realesr-general-x4v3",
             target_resolution="1440p",
             aspect_mode="keep",
-            encoder="hevc_amf",
+            encoder="auto_hevc",
             quality="high",
             deinterlace="auto",
             denoise="medium",
@@ -130,7 +145,7 @@ PRESETS: Dict[PresetId, PresetDefinition] = {
             model_id="realesr-general-x4v3",
             target_resolution="1440p",
             aspect_mode="keep",
-            encoder="hevc_amf",
+            encoder="auto_hevc",
             quality="high",
             deinterlace="auto",
             denoise="off",
@@ -147,7 +162,7 @@ PRESETS: Dict[PresetId, PresetDefinition] = {
     "ai-max": PresetDefinition(
         id="ai-max",
         name="AI Max Detail",
-        tagline="Maximum Sharpness • 4K YouTube Export • AMD AMF AV1/HEVC",
+        tagline="Maximum Sharpness • 4K YouTube Export • Hardware AV1/HEVC",
         description=(
             "Stronger RF noise removal, near-full AI reconstruction (92%), and 4K hardware "
             "export. Great for smooth indoor/outdoor cinematic flights with clean reception."
@@ -159,7 +174,7 @@ PRESETS: Dict[PresetId, PresetDefinition] = {
             model_id="realesr-general-x4v3",
             target_resolution="4k",
             aspect_mode="keep",
-            encoder="av1_amf",
+            encoder="auto_av1",
             quality="high",
             deinterlace="auto",
             denoise="off",

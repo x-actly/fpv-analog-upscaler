@@ -2,6 +2,14 @@
 
 All notable changes to **FPV Analog Upscaler** are documented in this file.
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- **Full Cross-Vendor Hardware Video Encoding:** Added native **NVIDIA NVENC** (`hevc_nvenc`, `av1_nvenc`, `h264_nvenc`) and **Intel QuickSync QSV** (`hevc_qsv`, `av1_qsv`, `h264_qsv`) alongside **AMD AMF** (`hevc_amf`, `av1_amf`, `h264_amf`).
+- **Smart Auto-Detect Hardware Encoders (`auto_hevc`, `auto_av1`, `auto_h264`):** Built-in presets now automatically pick the best verified hardware encoder for whichever AMD, NVIDIA, or Intel GPU is installed, falling back cleanly to CPU (`libx265`/`libx264`) if needed.
+- **DirectML GPU Device Selector** in Web GUI Fine-Tuning for multi-GPU Windows systems.
+- **Dynamic GPU Vendor Badges** in the Web GUI header and unified multi-vendor output in `fpv-analog-upscaler check`.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

@@ -42,8 +42,8 @@ def main() -> None:
 
 @main.command()
 def check() -> None:
-    """Check GPU (DirectML), AMD AMF hardware encoders, and FFmpeg filters."""
-    with console.status("[bold cyan]Checking hardware & AMD AMF encoders..."):
+    """Check DirectML GPU, hardware encoders (AMD AMF / NVIDIA NVENC / Intel QSV), and FFmpeg."""
+    with console.status("[bold cyan]Checking DirectML GPU & hardware encoders (AMD / NVIDIA / Intel)..."):
         hw = detect_hardware(force_refresh=True, verify_amf=True)
 
     table = Table(title="System & GPU Check", show_header=True, header_style="bold cyan")
@@ -61,16 +61,23 @@ def check() -> None:
         "[green]Found[/green]" if hw.ffmpeg_path else "[red]Missing[/red]",
         hw.ffmpeg_version or (hw.ffmpeg_path or "-"),
     )
-    for enc in ("hevc_amf", "av1_amf", "h264_amf"):
-        ok = hw.amf_verified.get(enc, False)
-        present = enc in hw.amf_encoders
-        if ok:
-            status = "[green]Ready (Hardware)[/green]"
-        elif present:
-            status = "[yellow]Present, init failed[/yellow]"
+    table.add_row(
+        "Active GPU Encoder Vendor",
+        f"[green]{hw.detected_gpu_vendor}[/green]" if hw.detected_gpu_vendor != "CPU" else "[yellow]CPU Software[/yellow]",
+        f"Auto HEVC={hw.best_encoder_for_codec('hevc')} | Auto AV1={hw.best_encoder_for_codec('av1')} | Auto H.264={hw.best_encoder_for_codec('h264')}",
+    )
+
+    vendor_groups = [
+        ("AMD AMF", ("hevc_amf", "av1_amf", "h264_amf")),
+        ("NVIDIA NVENC", ("hevc_nvenc", "av1_nvenc", "h264_nvenc")),
+        ("Intel QSV", ("hevc_qsv", "av1_qsv", "h264_qsv")),
+    ]
+    for label, encs in vendor_groups:
+        ready = [e for e in encs if hw.hw_encoders_verified.get(e, False)]
+        if ready:
+            table.add_row(label, "[green]Ready (Hardware)[/green]", ", ".join(ready))
         else:
-            status = "[red]Unavailable[/red]"
-        table.add_row(f"AMD AMF ({enc})", status, "AMD VCN Hardware Video Encoder")
+            table.add_row(label, "[dim]Not present on this GPU[/dim]", "-")
 
     table.add_row(
         "Analog Filters",
@@ -248,7 +255,17 @@ def _apply_cli_overrides(
 @click.option("--preset", default="fpv-balanced", show_default=True, help="Built-in or custom preset ID")
 @click.option("--resolution", type=click.Choice(["1080p", "1440p", "4k", "native_2x", "native_4x"]), default=None)
 @click.option("--aspect", type=click.Choice(["keep", "pillarbox_16_9", "stretch_16_9", "vertical_9_16_blur", "vertical_9_16_crop"]), default=None)
-@click.option("--encoder", type=click.Choice(["hevc_amf", "av1_amf", "h264_amf", "libx265", "libx264"]), default=None)
+@click.option(
+    "--encoder",
+    type=click.Choice([
+        "auto_hevc", "auto_av1", "auto_h264",
+        "hevc_amf", "av1_amf", "h264_amf",
+        "hevc_nvenc", "av1_nvenc", "h264_nvenc",
+        "hevc_qsv", "av1_qsv", "h264_qsv",
+        "libx265", "libx264",
+    ]),
+    default=None,
+)
 @click.option("--quality", type=click.Choice(["balanced", "high", "archival"]), default=None)
 @click.option("--model", default=None, help="ONNX model ID (e.g. realesr-general-x4v3, real-esrgan-x2)")
 @click.option("--denoise", type=click.Choice(["off", "light", "medium", "strong"]), default=None)

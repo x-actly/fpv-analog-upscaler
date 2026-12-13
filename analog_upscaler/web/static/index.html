@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FPV Analog Upscaler — DirectML &amp; AMD AMF</title>
+  <title>FPV Analog Upscaler — DirectML GPU (AMD / NVIDIA / Intel)</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -446,7 +446,7 @@
       <div class="brand-logo">FPV</div>
       <div>
         <h1>FPV Analog Upscaler</h1>
-        <small>BetaFPV Air65 &amp; Analog DVR • DirectML GPU + AMD AMF</small>
+        <small>BetaFPV Air65 &amp; Analog DVR • DirectML GPU (AMD AMF / NVIDIA NVENC / Intel QSV)</small>
       </div>
     </div>
     <div class="hw-badges" id="hwBadges">
@@ -601,11 +601,30 @@
           <div class="field">
             <label>Hardware Encoder</label>
             <select id="selEncoder">
-              <option value="hevc_amf" selected>AMD AMF HEVC (H.265)</option>
-              <option value="av1_amf">AMD AMF AV1 (VCN 4)</option>
-              <option value="h264_amf">AMD AMF H.264</option>
-              <option value="libx265">CPU H.265 (libx265)</option>
-              <option value="libx264">CPU H.264 (libx264)</option>
+              <optgroup label="Auto-Detect GPU (Recommended)">
+                <option value="auto_hevc" selected>Auto Hardware HEVC (H.265)</option>
+                <option value="auto_av1">Auto Hardware AV1</option>
+                <option value="auto_h264">Auto Hardware H.264</option>
+              </optgroup>
+              <optgroup label="AMD Radeon (AMF)">
+                <option value="hevc_amf">AMD AMF HEVC (H.265)</option>
+                <option value="av1_amf">AMD AMF AV1 (RX 7000+)</option>
+                <option value="h264_amf">AMD AMF H.264</option>
+              </optgroup>
+              <optgroup label="NVIDIA GeForce (NVENC)">
+                <option value="hevc_nvenc">NVIDIA NVENC HEVC (H.265)</option>
+                <option value="av1_nvenc">NVIDIA NVENC AV1 (RTX 40+)</option>
+                <option value="h264_nvenc">NVIDIA NVENC H.264</option>
+              </optgroup>
+              <optgroup label="Intel Arc / QuickSync (QSV)">
+                <option value="hevc_qsv">Intel QSV HEVC (H.265)</option>
+                <option value="av1_qsv">Intel QSV AV1 (Arc / Core Ultra)</option>
+                <option value="h264_qsv">Intel QSV H.264</option>
+              </optgroup>
+              <optgroup label="CPU Software">
+                <option value="libx265">CPU H.265 (libx265)</option>
+                <option value="libx264">CPU H.264 (libx264)</option>
+              </optgroup>
             </select>
           </div>
           <div class="field">
@@ -694,10 +713,19 @@
             </div>
           </div>
 
-          <label class="checkbox-row">
+          <label class="checkbox-row" style="margin-bottom:8px;">
             <input type="checkbox" id="chkColorBoost" checked />
             <span>Analog Color &amp; Contrast Lift (great for BetaFPV C03)</span>
           </label>
+
+          <div class="field" style="margin-bottom:0;">
+            <label>DirectML GPU Device (Multi-GPU Systems)</label>
+            <select id="selGpuDevice">
+              <option value="0" selected>GPU 0 (Primary DirectX 12 GPU)</option>
+              <option value="1">GPU 1 (Secondary GPU)</option>
+              <option value="2">GPU 2</option>
+            </select>
+          </div>
         </details>
       </div>
     </section>
@@ -938,14 +966,17 @@
       items.push(hw.directml_available
         ? `<span class="badge ok"><span class="dot"></span>DirectML GPU Active</span>`
         : `<span class="badge warn"><span class="dot"></span>DirectML Unavailable (CPU)</span>`);
-      const hevcOk = hw.amf_verified && hw.amf_verified.hevc_amf;
-      const av1Ok = hw.amf_verified && hw.amf_verified.av1_amf;
-      items.push(hevcOk
-        ? `<span class="badge ok"><span class="dot"></span>AMD AMF HEVC</span>`
-        : `<span class="badge warn"><span class="dot"></span>AMF HEVC Off</span>`);
-      items.push(av1Ok
-        ? `<span class="badge ok"><span class="dot"></span>AMD AMF AV1</span>`
-        : `<span class="badge"><span class="dot"></span>AMF AV1 N/A</span>`);
+      const vendor = hw.detected_gpu_vendor || "CPU";
+      const hevc = hw.best_hevc || "libx265";
+      const av1 = hw.best_av1 || "libx265";
+      items.push(vendor !== "CPU"
+        ? `<span class="badge ok"><span class="dot"></span>${vendor} HW: ${hevc}</span>`
+        : `<span class="badge warn"><span class="dot"></span>CPU Encoding (${hevc})</span>`);
+      if (av1.startsWith("av1_")) {
+        items.push(`<span class="badge ok"><span class="dot"></span>${vendor} AV1: ${av1}</span>`);
+      } else {
+        items.push(`<span class="badge"><span class="dot"></span>AV1 HW N/A</span>`);
+      }
       box.innerHTML = items.join("");
     }
 
@@ -1074,6 +1105,7 @@
       $("rngGrain").value = s.grain;
       $("lblGrain").textContent = String(s.grain);
       $("chkColorBoost").checked = !!s.color_boost;
+      $("selGpuDevice").value = String(s.dml_device_id ?? 0);
       syncDynamicUI();
       updateModelButton();
       updateRenderSummary();
@@ -1124,6 +1156,7 @@
         sharpen: Number($("rngSharpen").value) / 100.0,
         grain: Number($("rngGrain").value),
         color_boost: $("chkColorBoost").checked,
+        dml_device_id: Number($("selGpuDevice").value || 0),
         trim_start: state.trimStart,
         trim_end: state.trimEnd,
       };

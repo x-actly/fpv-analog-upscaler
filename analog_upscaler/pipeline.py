@@ -94,21 +94,37 @@ def _drain_stream(stream, collector: List[str]) -> None:
 
 
 def resolve_encoder(requested: str, hw: HardwareInfo) -> str:
-    """Resolve requested encoder to an actually working encoder on this system."""
-    amf_ok = hw.amf_verified
-    if requested in ("hevc_amf", "av1_amf", "h264_amf"):
-        if amf_ok.get(requested, False):
+    """Resolve requested encoder (Auto or vendor-specific AMD/NVIDIA/Intel) to a working encoder."""
+    if requested == "auto_hevc":
+        return hw.best_encoder_for_codec("hevc")
+    if requested == "auto_av1":
+        return hw.best_encoder_for_codec("av1")
+    if requested == "auto_h264":
+        return hw.best_encoder_for_codec("h264")
+
+    verified = hw.hw_encoders_verified
+    if requested in verified:
+        if verified[requested]:
             return requested
-        if requested == "av1_amf" and amf_ok.get("hevc_amf", False):
-            return "hevc_amf"
-        if amf_ok.get("h264_amf", False):
-            return "h264_amf"
-        return "libx265" if requested in ("hevc_amf", "av1_amf") else "libx264"
+        # Clean fallback to any verified hardware encoder for the same codec, then CPU
+        if requested.startswith("av1_"):
+            return hw.best_encoder_for_codec("av1")
+        if requested.startswith("hevc_"):
+            return hw.best_encoder_for_codec("hevc")
+        if requested.startswith("h264_"):
+            return hw.best_encoder_for_codec("h264")
+    if requested.endswith(("_amf", "_nvenc", "_qsv")):
+        if requested.startswith("av1_"):
+            return hw.best_encoder_for_codec("av1")
+        if requested.startswith("hevc_"):
+            return hw.best_encoder_for_codec("hevc")
+        return hw.best_encoder_for_codec("h264")
     return requested
 
 
 def build_encoder_args(encoder: str, quality: str) -> List[str]:
-    """Build verified FFmpeg encoding arguments for AMD AMF (VCN 4) or CPU encoders."""
+    """Build verified FFmpeg encoding arguments for AMD AMF, NVIDIA NVENC, Intel QSV, or CPU."""
+    # --- AMD AMF (VCN) ---
     if encoder == "hevc_amf":
         qvbr = {"archival": "16", "high": "20", "balanced": "25"}.get(quality, "20")
         return [
@@ -142,6 +158,70 @@ def build_encoder_args(encoder: str, quality: str) -> List[str]:
             "-profile", "high",
         ]
 
+    # --- NVIDIA NVENC ---
+    if encoder == "hevc_nvenc":
+        cq = {"archival": "16", "high": "20", "balanced": "25"}.get(quality, "20")
+        return [
+            "-c:v", "hevc_nvenc",
+            "-preset", "p6",
+            "-rc", "vbr",
+            "-cq", cq,
+            "-b:v", "0",
+            "-spatial-aq", "1",
+            "-tag:v", "hvc1",
+        ]
+
+    if encoder == "av1_nvenc":
+        cq = {"archival": "18", "high": "24", "balanced": "30"}.get(quality, "24")
+        return [
+            "-c:v", "av1_nvenc",
+            "-preset", "p6",
+            "-rc", "vbr",
+            "-cq", cq,
+            "-b:v", "0",
+            "-spatial-aq", "1",
+        ]
+
+    if encoder == "h264_nvenc":
+        cq = {"archival": "16", "high": "20", "balanced": "24"}.get(quality, "20")
+        return [
+            "-c:v", "h264_nvenc",
+            "-preset", "p6",
+            "-rc", "vbr",
+            "-cq", cq,
+            "-b:v", "0",
+            "-spatial-aq", "1",
+            "-profile:v", "high",
+        ]
+
+    # --- Intel QuickSync (QSV) ---
+    if encoder == "hevc_qsv":
+        gq = {"archival": "16", "high": "20", "balanced": "25"}.get(quality, "20")
+        return [
+            "-c:v", "hevc_qsv",
+            "-preset", "medium",
+            "-global_quality", gq,
+            "-tag:v", "hvc1",
+        ]
+
+    if encoder == "av1_qsv":
+        gq = {"archival": "18", "high": "24", "balanced": "30"}.get(quality, "24")
+        return [
+            "-c:v", "av1_qsv",
+            "-preset", "medium",
+            "-global_quality", gq,
+        ]
+
+    if encoder == "h264_qsv":
+        gq = {"archival": "16", "high": "20", "balanced": "24"}.get(quality, "20")
+        return [
+            "-c:v", "h264_qsv",
+            "-preset", "medium",
+            "-global_quality", gq,
+            "-profile:v", "high",
+        ]
+
+    # --- Software CPU Encoders ---
     if encoder == "libx265":
         crf = {"archival": "15", "high": "19", "balanced": "23"}.get(quality, "19")
         return ["-c:v", "libx265", "-preset", "medium", "-crf", crf, "-tag:v", "hvc1"]
@@ -181,8 +261,8 @@ def build_pre_filters(info: VideoInfo, settings: UpscaleSettings, hw: HardwareIn
     return filters
 
 
-def build_post_filters(settings: UpscaleSettings, hw: HardwareInfo) -> List[str]:
-    """Build post-upscale filter list (AMD FidelityFX CAS sharpening, subtle film grain, yuv420p)."""
+def build_post_filters(settings: UpscaleSettings, hw: HardwareInfo, encoder: str = "") -> List[str]:
+    """Build post-upscale filter list (AMD FidelityFX CAS sharpening, subtle film grain, pix_fmt)."""
     filters: List[str] = []
 
     if settings.sharpen > 0.005:
@@ -195,7 +275,7 @@ def build_post_filters(settings: UpscaleSettings, hw: HardwareInfo) -> List[str]
     if settings.grain > 0:
         filters.append(f"noise=alls={settings.grain}:allf=t+u")
 
-    filters.append("format=yuv420p")
+    filters.append("format=nv12" if encoder.endswith("_qsv") else "format=yuv420p")
     return filters
 
 
@@ -403,7 +483,7 @@ def upscale_video(
         emit("upscaling", 0.0, 0, 0.0, None, f"Starting Clean Retro FPV ({canvas_w}×{canvas_h}, {encoder_used})...")
 
         pre_parts = build_pre_filters(info, settings, hw)
-        post_parts = build_post_filters(settings, hw)
+        post_parts = build_post_filters(settings, hw, encoder=encoder_used)
 
         cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error"]
         if win_start is not None:
@@ -602,7 +682,7 @@ def upscale_video(
         )
 
     pre_filters = build_pre_filters(info, settings, hw)
-    post_filters = build_post_filters(settings, hw)
+    post_filters = build_post_filters(settings, hw, encoder=encoder_used)
 
     dec_cmd = [ffmpeg, "-hide_banner", "-loglevel", "error"]
     if win_start is not None:
@@ -917,7 +997,7 @@ def render_preview(
         }
     )
 
-    browser_encoder = resolve_encoder("h264_amf", hw)
+    browser_encoder = resolve_encoder("auto_h264", hw)
     upscaled_path = out_dir / "upscaled.mp4"
     original_path = out_dir / "original.mp4"
     sbs_path: Optional[Path] = out_dir / "compare_sbs.mp4" if make_side_by_side else None
@@ -958,7 +1038,7 @@ def render_preview(
             orig_vf.append(f"pad={canvas_w}:{canvas_h}:(ow-iw)/2:(oh-ih)/2:black")
 
     orig_vf.append("setsar=1")
-    orig_vf.append("format=yuv420p")
+    orig_vf.append("format=nv12" if browser_encoder.endswith("_qsv") else "format=yuv420p")
 
     orig_cmd = [
         ffmpeg,
