@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPV Analog Upscaler — DirectML &amp; AMD AMF</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-2: #1a2130;
+      --border: #273145;
+      --text: #e6ecf5;
+      --muted: #93a1b8;
+      --accent: #ef4444;
+      --accent-2: #f97316;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #1b1320 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: rgba(19, 24, 35, 0.9);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand small { color: var(--muted); font-size: 12px; display: block; }
+    .hw-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; background: rgba(34, 197, 94, 0.1); }
+    .badge.warn { border-color: rgba(234, 179, 8, 0.45); color: #fde047; background: rgba(234, 179, 8, 0.1); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #364561;
+      border-radius: 10px;
+      padding: 22px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: rgba(26, 33, 48, 0.45);
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-2);
+      background: rgba(249, 115, 22, 0.08);
+    }
+    .dropzone strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .dropzone span { font-size: 12px; color: var(--muted); }
+    .local-path-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--cyan); }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .meta-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .meta-item small { display: block; color: var(--muted); font-size: 11px; }
+    .meta-item strong { font-size: 13px; }
+
+    /* Presets */
+    .preset-list { display: flex; flex-direction: column; gap: 8px; }
+    .preset-card {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 11px 13px;
+      cursor: pointer;
+      transition: border-color 0.18s, transform 0.12s, background 0.18s;
+      text-align: left;
+      color: var(--text);
+    }
+    .preset-card:hover { border-color: #4b5d80; }
+    .preset-card.active {
+      border-color: var(--accent-2);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.13), rgba(249, 115, 22, 0.08));
+      box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35);
+    }
+    .preset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .preset-head strong { font-size: 14px; }
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.2);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.45);
+    }
+    .preset-tagline { font-size: 11.5px; color: var(--cyan); margin-bottom: 4px; }
+    .preset-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* Forms */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { margin-bottom: 10px; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field label b { color: var(--text); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent-2); cursor: pointer; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 4px;
+      cursor: pointer;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--cyan);
+      user-select: none;
+      margin-bottom: 10px;
+    }
+    .model-row { display: flex; gap: 8px; align-items: center; }
+
+    /* Buttons */
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.12); border-color: #4f6285; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-cyan {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Stage / A-B Compare */
+    .preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      background: var(--panel-2);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .preview-controls .slider-wrap { flex: 1; min-width: 200px; }
+    .compare-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 540px;
+      background: #05070b;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      user-select: none;
+      touch-action: none;
+    }
+    .compare-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      text-align: center;
+      padding: 24px;
+      gap: 8px;
+    }
+    .compare-stage video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      pointer-events: none;
+    }
+    #vidUpscaled { clip-path: inset(0 0 0 50%); }
+    .split-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #fff;
+      box-shadow: 0 0 12px rgba(0,0,0,0.9);
+      z-index: 10;
+      cursor: ew-resize;
+      display: none;
+    }
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #fff;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.65);
+    }
+    .split-tag {
+      position: absolute;
+      top: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      background: rgba(0, 0, 0, 0.68);
+      border: 1px solid rgba(255,255,255,0.2);
+      z-index: 9;
+      display: none;
+    }
+    .split-tag.left { left: 12px; color: #cbd5e1; }
+    .split-tag.right { right: 12px; color: #fdba74; }
+    .player-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      background: var(--panel-2);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .player-bar input[type="range"] { flex: 1; }
+    .player-bar span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* Progress */
+    .progress-box {
+      display: none;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .bar-bg {
+      height: 10px;
+      background: #0c1018;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--cyan));
+      transition: width 0.2s ease;
+    }
+    .progress-stats {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Action Footer */
+    .render-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .render-actions { display: flex; gap: 10px; align-items: center; }
+
+    /* Outputs */
+    .output-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .output-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .output-item small { color: var(--muted); display: block; font-size: 11px; }
+    .output-item a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .output-item a:hover { text-decoration: underline; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+      display: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-logo">FPV</div>
+      <div>
+        <h1>FPV Analog Upscaler</h1>
+        <small>BetaFPV Air65 &amp; Analog DVR • DirectML GPU + AMD AMF</small>
+      </div>
+    </div>
+    <div class="hw-badges" id="hwBadges">
+      <span class="badge">Checking hardware...</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT COLUMN -->
+    <section>
+      <!-- 1. Source -->
+      <div class="card">
+        <h2>1. Analog Video Source (MP4)</h2>
+        <div class="dropzone" id="dropzone">
+          <strong>Drop MP4 here or click to browse</strong>
+          <span>BetaFPV Air65 DVR, Skyzone, FatShark, EV800D (.mp4 / .avi / .mov)</span>
+          <input type="file" id="fileInput" accept="video/*,.mp4,.avi,.mov" hidden />
+        </div>
+        <div class="local-path-row">
+          <input type="text" id="localPathInput" placeholder="Or paste local file path (e.g. D:\FPV\Air65\clip.mp4)" />
+          <button class="btn-sm" id="btnLoadLocal">Load</button>
+        </div>
+        <div class="meta-grid" id="videoMeta" style="display:none;"></div>
+      </div>
+
+      <!-- 2. Presets -->
+      <div class="card">
+        <h2>2. Choose FPV Preset</h2>
+        <div class="preset-list" id="presetList"></div>
+      </div>
+
+      <!-- 3. RF Interference AI Filter -->
+      <div class="card">
+        <h2>
+          <span>3. AI RF Interference Filter</span>
+          <span id="rfModelBadges" style="font-size:11px; text-transform:none; color:#86efac;"></span>
+        </h2>
+
+        <label class="checkbox-row" style="margin-bottom:8px;">
+          <input type="checkbox" id="chkRfGlitch" checked />
+          <span><strong>Glitch &amp; Tear-Bar Repair</strong> <small style="color:var(--muted);">(RIFE AI • 1–4 frame flashes &amp; bars)</small></span>
+        </label>
+        <div class="grid-2" id="rfGlitchOpts" style="margin-bottom:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <label>Sensitivity</label>
+            <select id="selRfSensitivity">
+              <option value="low">Low (strong flashes only)</option>
+              <option value="medium" selected>Medium (recommended)</option>
+              <option value="high">High (aggressive)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Max Dropout Frames <b id="lblMaxDropout">4</b></label>
+            <input type="range" id="rngMaxDropout" min="1" max="6" value="4" />
+          </div>
+        </div>
+
+        <label class="checkbox-row" style="margin-bottom:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <input type="checkbox" id="chkAiDenoise" checked />
+          <span><strong>5-Frame AI RF Denoiser</strong> <small style="color:var(--muted);">(FastDVDnet • static snow &amp; chroma noise)</small></span>
+        </label>
+        <div class="field" id="aiDenoiseOpts" style="margin-bottom:2px;">
+          <label>AI Denoise Strength (Sigma) <b id="lblAiSigma">18</b></label>
+          <input type="range" id="rngAiSigma" min="5" max="50" value="18" />
+        </div>
+      </div>
+
+      <!-- 4. Game-Style & 2x FPS -->
+      <div class="card">
+        <h2>
+          <span>4. Game Style &amp; 2× FPS Boost</span>
+          <span id="styleModelBadges" style="font-size:11px; text-transform:none; color:#fde047;"></span>
+        </h2>
+
+        <div class="field">
+          <label>Video Game Visual Style</label>
+          <select id="selGameStyle">
+            <option value="none" selected>Off (Standard FPV Upscaling)</option>
+            <option value="borderlands">Borderlands / Cel-Shading (Ink Outlines, Zero Flicker)</option>
+            <option value="anime_shinkai">AI Anime Game: Shinkai (AnimeGANv3 • Cel-Vivid)</option>
+            <option value="anime_hayao">AI Zelda / Ghibli Game: Hayao (AnimeGANv3 • Painterly)</option>
+            <option value="ps2_arcade">PS2 / Need-for-Speed Arcade (Bloom, CA &amp; Scanlines)</option>
+            <option value="pixel_retro">Retro 16-Bit / PS1 Pixel-Art (Bayer Dithering)</option>
+          </select>
+        </div>
+
+        <div class="field" id="gameIntensityWrap">
+          <label>Style Intensity <b id="lblGameIntensity">85%</b></label>
+          <input type="range" id="rngGameIntensity" min="15" max="100" value="85" />
+        </div>
+
+        <div class="grid-2" style="align-items:center;">
+          <div class="field" style="margin-bottom:0;">
+            <label>Game HUD Overlay</label>
+            <select id="selGameHud">
+              <option value="off" selected>Off (No HUD)</option>
+              <option value="arcade">Arcade Racer (Boost + Timer)</option>
+              <option value="scifi">Sci-Fi Drone HUD (Tactical)</option>
+              <option value="retro">Retro 16-Bit (1UP + Score)</option>
+            </select>
+          </div>
+          <label class="checkbox-row" style="margin-top:16px;">
+            <input type="checkbox" id="chkFpsBoost" />
+            <span><strong>2× FPS Boost</strong> <small style="color:var(--muted);">(RIFE AI 60/120fps)</small></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 5. Export & Tuning -->
+      <div class="card">
+        <h2>5. Output &amp; Hardware Export</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>Target Resolution</label>
+            <select id="selResolution">
+              <option value="1080p">1080p (Full HD)</option>
+              <option value="1440p" selected>1440p (YouTube VP9/AV1)</option>
+              <option value="4k">4K (2160p)</option>
+              <option value="native_2x">Native 2×</option>
+              <option value="native_4x">Native 4×</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Aspect Ratio</label>
+            <select id="selAspect">
+              <option value="keep" selected>Keep Original (4:3)</option>
+              <option value="pillarbox_16_9">16:9 Pillarbox (YouTube)</option>
+              <option value="stretch_16_9">Stretch to 16:9</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Hardware Encoder</label>
+            <select id="selEncoder">
+              <option value="hevc_amf" selected>AMD AMF HEVC (H.265)</option>
+              <option value="av1_amf">AMD AMF AV1 (VCN 4)</option>
+              <option value="h264_amf">AMD AMF H.264</option>
+              <option value="libx265">CPU H.265 (libx265)</option>
+              <option value="libx264">CPU H.264 (libx264)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Quality</label>
+            <select id="selQuality">
+              <option value="balanced">Balanced (compact)</option>
+              <option value="high" selected>High (recommended)</option>
+              <option value="archival">Archival (maximum)</option>
+            </select>
+          </div>
+        </div>
+
+        <details id="tuningDetails">
+          <summary>Fine-Tuning (AI Model, OSD Blend, Denoise, CAS Sharpen)</summary>
+
+          <div class="field">
+            <label>AI Upscale Model (DirectML ONNX)</label>
+            <div class="model-row">
+              <select id="selModel"></select>
+              <button class="btn-sm" id="btnDownloadModel" title="Pre-download model">Load</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>AI Blend Ratio (vs. Original for Crisp OSD) <b id="lblBlend">68%</b></label>
+            <input type="range" id="rngBlend" min="0" max="100" value="68" />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Classic FFmpeg Denoise</label>
+              <select id="selDenoise">
+                <option value="off">Off</option>
+                <option value="light" selected>Light (atadenoise)</option>
+                <option value="medium">Medium</option>
+                <option value="strong">Strong (heavy static)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Deinterlacing</label>
+              <select id="selDeinterlace">
+                <option value="auto" selected>Auto (bwdif)</option>
+                <option value="on">Force On</option>
+                <option value="bob_60fps">Bob → 2× FPS (50/60)</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>AMD CAS Sharpen <b id="lblSharpen">0.22</b></label>
+              <input type="range" id="rngSharpen" min="0" max="100" value="22" />
+            </div>
+            <div class="field">
+              <label>Film Grain (Anti-Banding) <b id="lblGrain">3</b></label>
+              <input type="range" id="rngGrain" min="0" max="15" value="3" />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkColorBoost" checked />
+            <span>Analog Color &amp; Contrast Lift (great for BetaFPV C03)</span>
+          </label>
+        </details>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <section>
+      <!-- Preview & A/B Compare -->
+      <div class="card">
+        <h2>
+          <span>5-Second Before / After Comparison</span>
+          <span id="previewMetaTag" style="font-size:12px; color:var(--cyan); text-transform:none;"></span>
+        </h2>
+
+        <div class="preview-controls">
+          <div class="slider-wrap">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px;">
+              <span>Start Timestamp for 5s Test Clip</span>
+              <b id="lblStartTime" style="color:var(--text);">0.0 s</b>
+            </div>
+            <input type="range" id="rngStartTime" min="0" max="0" step="0.5" value="0" disabled />
+          </div>
+          <button class="btn-cyan" id="btnPreview" disabled>Render 5s Preview</button>
+        </div>
+
+        <div class="compare-stage" id="compareStage">
+          <div class="compare-empty" id="compareEmpty">
+            <div style="font-size:32px; opacity:0.65;">⚡</div>
+            <strong>Load an analog MP4 and click “Render 5s Preview”</strong>
+            <span style="font-size:12px; max-width:420px;">
+              Drag the split-screen slider live over the playing clip to inspect RF static removal,
+              Game Styles, and Betaflight OSD clarity before committing to a full render.
+            </span>
+          </div>
+          <video id="vidOriginal" muted loop playsinline></video>
+          <video id="vidUpscaled" loop playsinline></video>
+          <div class="split-tag left" id="tagLeft">ORIGINAL</div>
+          <div class="split-tag right" id="tagRight">UPSCALED</div>
+          <div class="split-line" id="splitLine">
+            <div class="split-handle">⇔</div>
+          </div>
+        </div>
+
+        <div class="player-bar" id="playerBar">
+          <button class="btn-sm" id="btnPlayPause">Pause</button>
+          <button class="btn-sm" id="btnSlowMo" title="Slow motion to inspect flicker and OSD">0.5×</button>
+          <input type="range" id="rngSeek" min="0" max="5" step="0.02" value="0" />
+          <span id="lblPlayback">0.0s / 5.0s</span>
+          <a id="lnkSbs" href="#" target="_blank" style="display:none; color:var(--cyan); font-size:12px; font-weight:600; text-decoration:none;">Split MP4</a>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-box" id="progressBox">
+          <div class="progress-top">
+            <strong id="progMsg">Processing...</strong>
+            <span id="progPct" style="font-variant-numeric:tabular-nums;">0%</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="progBar"></div></div>
+          <div class="progress-stats">
+            <span id="progFrames">Frame 0 / 0</span>
+            <span id="progSpeed">0.0 fps • ETA --</span>
+          </div>
+        </div>
+
+        <!-- Full Render Action -->
+        <div class="render-bar">
+          <div style="font-size:12px; color:var(--muted);" id="renderSummary">
+            Ready — select an MP4 file on the left to begin.
+          </div>
+          <div class="render-actions">
+            <button class="btn-danger" id="btnCancel" style="display:none;">Cancel</button>
+            <button class="btn-primary" id="btnUpscale" disabled>Upscale Full Video (MP4)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rendered Outputs -->
+      <div class="card">
+        <h2>
+          <span>Rendered Videos (output/)</span>
+          <button class="btn-sm" id="btnOpenFolder">Open Folder</button>
+        </h2>
+        <div class="output-list" id="outputList">
+          <div style="font-size:12px; color:var(--muted);">No rendered videos yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      presets: {},
+      models: [],
+      rfModels: [],
+      styleModels: [],
+      hardware: null,
+      activePreset: "fpv-balanced",
+      fileId: null,
+      videoInfo: null,
+      activeJobId: null,
+      sse: null,
+      splitPct: 50,
+      slowMo: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.display = "none"; }, 3500);
+    }
+
+    function fmtDuration(sec) {
+      if (!sec || sec < 0) return "0.0s";
+      if (sec < 60) return `${sec.toFixed(1)}s`;
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(0).padStart(2, "0");
+      return `${m}:${s} min`;
+    }
+
+    async function loadStatus() {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+      state.hardware = data.hardware;
+      state.presets = data.presets;
+      state.models = data.models;
+      state.rfModels = data.rf_models || [];
+      state.styleModels = data.style_models || [];
+      renderHardwareBadges();
+      renderRfBadges();
+      renderStyleBadges();
+      renderPresets();
+      renderModels();
+      applyPreset(state.activePreset);
+      loadOutputs();
+    }
+
+    function renderStyleBadges() {
+      const box = $("styleModelBadges");
+      if (!state.styleModels.length) return;
+      const allReady = state.styleModels.every(m => m.installed);
+      box.textContent = allReady ? "AnimeGANv3 ✓" : "AnimeGANv3 ⬇";
+    }
+
+    function renderRfBadges() {
+      const box = $("rfModelBadges");
+      if (!state.rfModels.length) return;
+      box.textContent = state.rfModels
+        .map(m => `${m.id === "rife-4.9" ? "RIFE" : "FastDVDnet"} ${m.installed ? "✓" : "⬇"}`)
+        .join(" • ");
+    }
+
+    function renderHardwareBadges() {
+      const hw = state.hardware;
+      const box = $("hwBadges");
+      const items = [];
+      items.push(hw.directml_available
+        ? `<span class="badge ok"><span class="dot"></span>DirectML GPU Active</span>`
+        : `<span class="badge warn"><span class="dot"></span>DirectML Unavailable (CPU)</span>`);
+      const hevcOk = hw.amf_verified && hw.amf_verified.hevc_amf;
+      const av1Ok = hw.amf_verified && hw.amf_verified.av1_amf;
+      items.push(hevcOk
+        ? `<span class="badge ok"><span class="dot"></span>AMD AMF HEVC</span>`
+        : `<span class="badge warn"><span class="dot"></span>AMF HEVC Off</span>`);
+      items.push(av1Ok
+        ? `<span class="badge ok"><span class="dot"></span>AMD AMF AV1</span>`
+        : `<span class="badge"><span class="dot"></span>AMF AV1 N/A</span>`);
+      box.innerHTML = items.join("");
+    }
+
+    function renderPresets() {
+      const list = $("presetList");
+      list.innerHTML = "";
+      for (const [id, p] of Object.entries(state.presets)) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-card" + (id === state.activePreset ? " active" : "");
+        btn.dataset.preset = id;
+        btn.innerHTML = `
+          <div class="preset-head">
+            <strong>${p.name}</strong>
+            ${p.recommended ? '<span class="pill">RECOMMENDED</span>' : ''}
+          </div>
+          <div class="preset-tagline">${p.tagline}</div>
+          <div class="preset-desc">${p.description}</div>
+        `;
+        btn.onclick = () => applyPreset(id);
+        list.appendChild(btn);
+      }
+    }
+
+    function renderModels() {
+      const sel = $("selModel");
+      const prev = sel.value;
+      sel.innerHTML = "";
+      for (const m of state.models) {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        const tag = m.installed ? "✓ Installed" : `⬇ ~${m.size_mb} MB`;
+        opt.textContent = `${m.name} [${tag}]`;
+        sel.appendChild(opt);
+      }
+      if (prev && state.models.some(m => m.id === prev)) sel.value = prev;
+      updateModelButton();
+    }
+
+    function updateModelButton() {
+      const m = state.models.find(x => x.id === $("selModel").value);
+      const btn = $("btnDownloadModel");
+      if (!m || m.installed || m.custom) {
+        btn.textContent = "Ready";
+        btn.disabled = true;
+      } else {
+        btn.textContent = `Download (${m.size_mb} MB)`;
+        btn.disabled = false;
+      }
+    }
+
+    function applyPreset(presetId) {
+      state.activePreset = presetId;
+      document.querySelectorAll(".preset-card").forEach(el => {
+        el.classList.toggle("active", el.dataset.preset === presetId);
+      });
+      const s = state.presets[presetId].settings;
+      $("selResolution").value = s.target_resolution;
+      $("selAspect").value = s.aspect_mode;
+      $("selEncoder").value = s.encoder;
+      $("selQuality").value = s.quality;
+      $("selModel").value = s.model_id;
+      $("rngBlend").value = Math.round(s.ai_blend * 100);
+      $("lblBlend").textContent = `${Math.round(s.ai_blend * 100)}%`;
+      $("selDenoise").value = s.denoise;
+      $("selDeinterlace").value = s.deinterlace;
+      $("chkRfGlitch").checked = !!s.rf_glitch_repair;
+      $("selRfSensitivity").value = s.rf_glitch_sensitivity || "medium";
+      $("rngMaxDropout").value = s.rf_max_dropout || 4;
+      $("lblMaxDropout").textContent = String(s.rf_max_dropout || 4);
+      $("chkAiDenoise").checked = !!s.ai_denoise;
+      $("rngAiSigma").value = s.ai_denoise_sigma || 18;
+      $("lblAiSigma").textContent = String(s.ai_denoise_sigma || 18);
+      syncRfControlState();
+      $("rngSharpen").value = Math.round(s.sharpen * 100);
+      $("lblSharpen").textContent = s.sharpen.toFixed(2);
+      $("rngGrain").value = s.grain;
+      $("lblGrain").textContent = String(s.grain);
+      $("chkColorBoost").checked = !!s.color_boost;
+      updateModelButton();
+      updateRenderSummary();
+    }
+
+    function syncRfControlState() {
+      $("rfGlitchOpts").style.opacity = $("chkRfGlitch").checked ? "1" : "0.4";
+      $("aiDenoiseOpts").style.opacity = $("chkAiDenoise").checked ? "1" : "0.4";
+      $("gameIntensityWrap").style.opacity = $("selGameStyle").value !== "none" ? "1" : "0.4";
+    }
+
+    function collectSettings() {
+      const blend = Number($("rngBlend").value) / 100.0;
+      const engine = (state.activePreset === "retro-clean" && blend <= 0.001) || blend <= 0.001
+        ? "ffmpeg"
+        : "directml";
+      return {
+        preset: state.activePreset,
+        engine,
+        model_id: $("selModel").value || "realesr-general-x4v3",
+        target_resolution: $("selResolution").value,
+        aspect_mode: $("selAspect").value,
+        encoder: $("selEncoder").value,
+        quality: $("selQuality").value,
+        deinterlace: $("selDeinterlace").value,
+        denoise: $("selDenoise").value,
+        rf_glitch_repair: $("chkRfGlitch").checked,
+        rf_glitch_sensitivity: $("selRfSensitivity").value,
+        rf_max_dropout: Number($("rngMaxDropout").value),
+        ai_denoise: $("chkAiDenoise").checked,
+        ai_denoise_sigma: Number($("rngAiSigma").value),
+        game_style: $("selGameStyle").value,
+        game_intensity: Number($("rngGameIntensity").value) / 100.0,
+        game_hud: $("selGameHud").value,
+        fps_boost_2x: $("chkFpsBoost").checked,
+        ai_blend: blend,
+        sharpen: Number($("rngSharpen").value) / 100.0,
+        grain: Number($("rngGrain").value),
+        color_boost: $("chkColorBoost").checked,
+      };
+    }
+
+    function updateRenderSummary() {
+      if (!state.videoInfo) {
+        $("renderSummary").textContent = "Ready — select an MP4 file on the left to begin.";
+        return;
+      }
+      const s = collectSettings();
+      const pName = state.presets[state.activePreset]?.name || s.preset;
+      const extras = [];
+      if (s.game_style !== "none") extras.push(`Game:${s.game_style}`);
+      if (s.fps_boost_2x) extras.push("2×FPS");
+      if (s.game_hud !== "off") extras.push(`HUD:${s.game_hud}`);
+      const extStr = extras.length ? ` • ${extras.join(" + ")}` : "";
+      $("renderSummary").textContent =
+        `${state.videoInfo.filename} → ${pName}${extStr} • ${s.target_resolution} • ${s.encoder}`;
+    }
+
+    function setLoadedVideo(data) {
+      state.fileId = data.file_id;
+      state.videoInfo = data.info;
+      const v = data.info;
+      const meta = $("videoMeta");
+      meta.style.display = "grid";
+      meta.innerHTML = `
+        <div class="meta-item"><small>Resolution</small><strong>${v.width}×${v.height} (${v.display_aspect_ratio})</strong></div>
+        <div class="meta-item"><small>FPS / Duration</small><strong>${v.fps} fps • ${fmtDuration(v.duration)}</strong></div>
+        <div class="meta-item"><small>Signal / Codec</small><strong>${v.is_interlaced ? "Interlaced" : "Progressive"} • ${v.codec}</strong></div>
+      `;
+      const maxStart = Math.max(0, Math.floor((v.duration - 1) * 2) / 2);
+      const slider = $("rngStartTime");
+      slider.max = String(maxStart);
+      const suggested = Math.min(maxStart, v.duration > 10 ? 5.0 : 0.0);
+      slider.value = String(suggested);
+      slider.disabled = maxStart <= 0;
+      $("lblStartTime").textContent = `${suggested.toFixed(1)} s`;
+
+      $("btnPreview").disabled = false;
+      $("btnUpscale").disabled = false;
+      updateRenderSummary();
+      showToast(`Loaded video: ${v.filename}`);
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      $("dropzone").querySelector("strong").textContent = `Uploading ${file.name}...`;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        setLoadedVideo(data);
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      } finally {
+        $("dropzone").querySelector("strong").textContent = "Drop MP4 here or click to browse";
+      }
+    }
+
+    async function loadLocalPath() {
+      const p = $("localPathInput").value.trim();
+      if (!p) return;
+      try {
+        const res = await fetch("/api/probe-local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: p }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not load path");
+        setLoadedVideo(data);
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    }
+
+    function setBusy(busy) {
+      $("btnPreview").disabled = busy || !state.fileId;
+      $("btnUpscale").disabled = busy || !state.fileId;
+      $("btnCancel").style.display = busy ? "inline-block" : "none";
+      $("progressBox").style.display = busy ? "block" : $("progressBox").style.display;
+    }
+
+    function watchJob(jobId, onDone) {
+      state.activeJobId = jobId;
+      setBusy(true);
+      $("progressBox").style.display = "block";
+      $("progBar").style.width = "0%";
+      $("progPct").textContent = "0%";
+      $("progMsg").textContent = "Starting job...";
+
+      if (state.sse) state.sse.close();
+      const es = new EventSource(`/api/jobs/${jobId}/events`);
+      state.sse = es;
+
+      es.onmessage = (ev) => {
+        const j = JSON.parse(ev.data);
+        $("progMsg").textContent = j.message || j.stage;
+        $("progPct").textContent = `${j.percent.toFixed(1)}%`;
+        $("progBar").style.width = `${j.percent}%`;
+        $("progFrames").textContent = j.total_frames ? `Frame ${j.frame} / ${j.total_frames}` : j.stage;
+        const etaTxt = j.eta_seconds != null ? `ETA ${fmtDuration(j.eta_seconds)}` : "ETA --";
+        $("progSpeed").textContent = j.fps > 0 ? `${j.fps.toFixed(1)} fps • ${etaTxt}` : etaTxt;
+
+        if (j.status === "done") {
+          es.close();
+          state.activeJobId = null;
+          setBusy(false);
+          onDone(j.result);
+        } else if (j.status === "error" || j.status === "cancelled") {
+          es.close();
+          state.activeJobId = null;
+          setBusy(false);
+          showToast(j.error ? `Error: ${j.error}` : "Cancelled.");
+        }
+      };
+      es.onerror = () => {
+        es.close();
+        state.activeJobId = null;
+        setBusy(false);
+      };
+    }
+
+    async function runPreview() {
+      const body = {
+        file_id: state.fileId,
+        start_seconds: Number($("rngStartTime").value),
+        duration_seconds: 5.0,
+        make_side_by_side: true,
+        settings: collectSettings(),
+      };
+      const res = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+
+      watchJob(data.job_id, (result) => {
+        showPreviewResult(result);
+        loadStatus();
+        showToast(`5s preview ready (${result.elapsed_seconds}s)!`);
+      });
+    }
+
+    async function runFullUpscale() {
+      const body = {
+        file_id: state.fileId,
+        settings: collectSettings(),
+      };
+      const res = await fetch("/api/upscale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+
+      watchJob(data.job_id, (result) => {
+        loadOutputs();
+        showToast(`Finished: ${result.filename} (${result.size_mb} MB)`);
+      });
+    }
+
+    async function downloadSelectedModel() {
+      const modelId = $("selModel").value;
+      const res = await fetch(`/api/models/${encodeURIComponent(modelId)}/download`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+      watchJob(data.job_id, async () => {
+        await loadStatus();
+        showToast(`Installed model: ${modelId}`);
+      });
+    }
+
+    // --- Interactive Synchronized A/B Video Player ---
+    function setSplit(pct) {
+      state.splitPct = Math.max(0, Math.min(100, pct));
+      $("vidUpscaled").style.clipPath = `inset(0 0 0 ${state.splitPct}%)`;
+      $("splitLine").style.left = `${state.splitPct}%`;
+    }
+
+    function showPreviewResult(r) {
+      const vOrig = $("vidOriginal");
+      const vUp = $("vidUpscaled");
+      const bust = `?t=${Date.now()}`;
+      vOrig.src = r.original_url + bust;
+      vUp.src = r.upscaled_url + bust;
+
+      $("compareEmpty").style.display = "none";
+      $("splitLine").style.display = "block";
+      $("tagLeft").style.display = "block";
+      $("tagRight").style.display = "block";
+      $("playerBar").style.display = "flex";
+
+      const gpuTag = r.used_directml ? "DirectML GPU" : "FFmpeg Clean";
+      const metaBits = [`${r.width}×${r.height}`];
+      if (r.output_fps) metaBits.push(`${Math.round(r.output_fps)}fps`);
+      metaBits.push(gpuTag);
+      if (r.game_style && r.game_style !== "none") metaBits.push(`Game:${r.game_style}`);
+      const rfParts = [];
+      if (r.rf_dropouts_repaired) rfParts.push(`${r.rf_dropouts_repaired} dropouts`);
+      if (r.rf_bands_repaired) rfParts.push(`${r.rf_bands_repaired} tear bars`);
+      if (rfParts.length) metaBits.push(`RF fixed: ${rfParts.join(", ")}`);
+      metaBits.push(`${r.elapsed_seconds}s`);
+      $("previewMetaTag").textContent = metaBits.join(" • ");
+      $("tagRight").textContent = `UPSCALED (${r.width}×${r.height})`;
+
+      if (r.side_by_side_url) {
+        $("lnkSbs").href = r.side_by_side_url;
+        $("lnkSbs").style.display = "inline";
+      } else {
+        $("lnkSbs").style.display = "none";
+      }
+
+      setSplit(50);
+      Promise.all([
+        new Promise(res => { vOrig.onloadeddata = res; }),
+        new Promise(res => { vUp.onloadeddata = res; }),
+      ]).then(() => {
+        $("rngSeek").max = String(vUp.duration || r.duration_seconds || 5);
+        vOrig.currentTime = 0;
+        vUp.currentTime = 0;
+        vOrig.playbackRate = state.slowMo ? 0.5 : 1.0;
+        vUp.playbackRate = state.slowMo ? 0.5 : 1.0;
+        vOrig.play().catch(() => {});
+        vUp.play().catch(() => {});
+        $("btnPlayPause").textContent = "Pause";
+      });
+    }
+
+    $("vidUpscaled").addEventListener("timeupdate", () => {
+      const vUp = $("vidUpscaled");
+      const vOrig = $("vidOriginal");
+      if (Math.abs(vOrig.currentTime - vUp.currentTime) > 0.06) {
+        vOrig.currentTime = vUp.currentTime;
+      }
+      $("rngSeek").value = String(vUp.currentTime);
+      $("lblPlayback").textContent = `${vUp.currentTime.toFixed(1)}s / ${(vUp.duration || 5).toFixed(1)}s`;
+    });
+
+    $("btnPlayPause").onclick = () => {
+      const vUp = $("vidUpscaled");
+      const vOrig = $("vidOriginal");
+      if (vUp.paused) {
+        vOrig.currentTime = vUp.currentTime;
+        vOrig.play();
+        vUp.play();
+        $("btnPlayPause").textContent = "Pause";
+      } else {
+        vOrig.pause();
+        vUp.pause();
+        $("btnPlayPause").textContent = "Play";
+      }
+    };
+
+    $("btnSlowMo").onclick = () => {
+      state.slowMo = !state.slowMo;
+      const rate = state.slowMo ? 0.5 : 1.0;
+      $("vidOriginal").playbackRate = rate;
+      $("vidUpscaled").playbackRate = rate;
+      $("btnSlowMo").style.borderColor = state.slowMo ? "var(--cyan)" : "var(--border)";
+      $("btnSlowMo").style.color = state.slowMo ? "var(--cyan)" : "var(--text)";
+    };
+
+    $("rngSeek").oninput = () => {
+      const t = Number($("rngSeek").value);
+      $("vidOriginal").currentTime = t;
+      $("vidUpscaled").currentTime = t;
+    };
+
+    const stage = $("compareStage");
+    let dragging = false;
+    function updateSplitFromEvent(ev) {
+      const rect = stage.getBoundingClientRect();
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      setSplit(pct);
+    }
+    stage.addEventListener("pointerdown", (ev) => {
+      if ($("splitLine").style.display === "none") return;
+      dragging = true;
+      stage.setPointerCapture(ev.pointerId);
+      updateSplitFromEvent(ev);
+    });
+    stage.addEventListener("pointermove", (ev) => { if (dragging) updateSplitFromEvent(ev); });
+    stage.addEventListener("pointerup", () => { dragging = false; });
+
+    async function loadOutputs() {
+      const res = await fetch("/api/outputs");
+      const files = await res.json();
+      const list = $("outputList");
+      if (!files.length) {
+        list.innerHTML = `<div style="font-size:12px; color:var(--muted);">No rendered videos yet.</div>`;
+        return;
+      }
+      list.innerHTML = files.map(f => `
+        <div class="output-item">
+          <div>
+            <strong>${f.filename}</strong>
+            <small>${f.size_mb} MB</small>
+          </div>
+          <a href="${f.download_url}" download>Download MP4</a>
+        </div>
+      `).join("");
+    }
+
+    // Event bindings
+    const dz = $("dropzone");
+    dz.onclick = () => $("fileInput").click();
+    $("fileInput").onchange = (e) => uploadFile(e.target.files[0]);
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
+    dz.ondragleave = () => dz.classList.remove("dragover");
+    dz.ondrop = (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+    };
+
+    $("btnLoadLocal").onclick = loadLocalPath;
+    $("localPathInput").onkeydown = (e) => { if (e.key === "Enter") loadLocalPath(); };
+    $("btnPreview").onclick = runPreview;
+    $("btnUpscale").onclick = runFullUpscale;
+    $("btnDownloadModel").onclick = downloadSelectedModel;
+    $("btnCancel").onclick = async () => {
+      if (state.activeJobId) {
+        await fetch(`/api/jobs/${state.activeJobId}/cancel`, { method: "POST" });
+      }
+    };
+    $("btnOpenFolder").onclick = async () => {
+      const res = await fetch("/api/open-output-folder", { method: "POST" });
+      const data = await res.json();
+      showToast(`Output folder: ${data.path}`);
+    };
+
+    $("rngStartTime").oninput = () => {
+      $("lblStartTime").textContent = `${Number($("rngStartTime").value).toFixed(1)} s`;
+    };
+    $("rngBlend").oninput = () => {
+      $("lblBlend").textContent = `${$("rngBlend").value}%`;
+      updateRenderSummary();
+    };
+    $("rngSharpen").oninput = () => {
+      $("lblSharpen").textContent = (Number($("rngSharpen").value) / 100).toFixed(2);
+    };
+    $("rngGrain").oninput = () => { $("lblGrain").textContent = $("rngGrain").value; };
+    $("rngMaxDropout").oninput = () => { $("lblMaxDropout").textContent = $("rngMaxDropout").value; };
+    $("rngAiSigma").oninput = () => { $("lblAiSigma").textContent = $("rngAiSigma").value; };
+    $("chkRfGlitch").onchange = () => { syncRfControlState(); updateRenderSummary(); };
+    $("chkAiDenoise").onchange = () => { syncRfControlState(); updateRenderSummary(); };
+    $("rngGameIntensity").oninput = () => { $("lblGameIntensity").textContent = `${$("rngGameIntensity").value}%`; };
+    $("selGameStyle").onchange = () => { syncRfControlState(); updateRenderSummary(); };
+    $("selGameHud").onchange = updateRenderSummary;
+    $("chkFpsBoost").onchange = updateRenderSummary;
+    $("selModel").onchange = () => { updateModelButton(); updateRenderSummary(); };
+    ["selResolution", "selAspect", "selEncoder", "selQuality"].forEach(id => {
+      $(id).onchange = updateRenderSummary;
+    });
+
+    loadStatus();
+  </script>
+</body>
+</html>

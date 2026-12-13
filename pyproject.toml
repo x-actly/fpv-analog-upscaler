@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fpv-analog-upscaler"
+version = "0.2.0"
+description = "AMD RX 7800 XT / DirectML GPU Hybrid AI Upscaler, RF Interference Filter, 60/120fps Boost, and Game-Style Engine for Analog FPV DVR footage (e.g. BetaFPV Air65)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "onnxruntime-directml>=1.19.0",
+    "numpy>=1.26.0",
+    "opencv-python-headless>=4.10.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27.0",
+    "click>=8.1.7",
+    "rich>=13.7.0",
+    "pydantic>=2.8.0",
+]
+
+[project.scripts]
+fpv-analog-upscaler = "analog_upscaler.cli:main"
+analog-upscaler = "analog_upscaler.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["analog_upscaler*"]

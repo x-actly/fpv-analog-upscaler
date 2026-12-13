@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Models & Runtime Data
+models/*.onnx
+models/*.onnx.data
+models/*.part
+workspace_tmp/
+output/
+uploads/
+previews/
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
