@@ -25,20 +25,26 @@ def ensure_dirs() -> None:
 
 
 def find_ffmpeg() -> str:
-    """Locate ffmpeg executable."""
+    """Locate ffmpeg executable (prefers bundled bin/ffmpeg.exe for portable builds)."""
+    bundled = ROOT_DIR / "bin" / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    if bundled.exists():
+        return str(bundled)
     env_path = os.environ.get("ANALOG_UPSCALER_FFMPEG")
     if env_path and Path(env_path).exists():
         return env_path
     found = shutil.which("ffmpeg")
     if not found:
         raise RuntimeError(
-            "FFmpeg was not found in PATH. Please install FFmpeg or set ANALOG_UPSCALER_FFMPEG."
+            "FFmpeg was not found in bin/ or PATH. Please install FFmpeg or set ANALOG_UPSCALER_FFMPEG."
         )
     return found
 
 
 def find_ffprobe() -> str:
-    """Locate ffprobe executable."""
+    """Locate ffprobe executable (prefers bundled bin/ffprobe.exe for portable builds)."""
+    bundled = ROOT_DIR / "bin" / ("ffprobe.exe" if os.name == "nt" else "ffprobe")
+    if bundled.exists():
+        return str(bundled)
     env_path = os.environ.get("ANALOG_UPSCALER_FFPROBE")
     if env_path and Path(env_path).exists():
         return env_path
@@ -49,7 +55,7 @@ def find_ffprobe() -> str:
         if sibling.exists():
             return str(sibling)
         raise RuntimeError(
-            "FFprobe was not found. Please install FFmpeg including FFprobe."
+            "FFprobe was not found in bin/ or PATH. Please install FFmpeg including FFprobe."
         )
     return found
 

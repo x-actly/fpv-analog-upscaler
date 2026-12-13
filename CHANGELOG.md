@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to **FPV Analog Upscaler** are documented in this file.
+
+## [1.0.0] - 2026-12-13
+
+### Added
+- **Portable Windows x64 Release (`fpv-analog-upscaler-v1.0.0-win64-portable.zip`)** with embedded Python 3.12, DirectML ONNX Runtime, and bundled FFmpeg/FFprobe — extract and double-click `start_gui.bat` with zero prerequisites.
+- **One-Click Source Installer (`install.bat`)** for git clones (auto-creates `.venv`, installs dependencies, and checks FFmpeg).
+- **Local `bin/ffmpeg.exe` & `bin/ffprobe.exe` Discovery** in `config.py` ahead of system `PATH`.
+- **MIT License**, **GitHub Actions CI** (`.github/workflows/ci.yml`), and **Portable Build Script** (`scripts/build_portable.ps1`).
+
+## [0.3.0] - 2026-12-13
+
+### Added
+- **Live Source Video Player & Visual In/Out Trimming** (`Set Trim In`, `Set Trim Out`, `Reset Trim`, `Use as 5s Preview Start`).
+- **Batch Render Queue** with multi-file drag-and-drop, live SSE progress bars (frames, FPS, ETA), and auto-reconnect.
+- **Custom User Presets** saved locally to `user_presets.json` with one-click load and delete.
+- **Social-Media 9:16 Vertical Export** (`vertical_9_16_blur` with Gaussian blurred background, and `vertical_9_16_crop`).
+- **Audio Tools & Background Music Overlay** (`keep`, `mute`, `denoise` VTX hum filter, and `music` MP3/WAV muxing with volume & fade in/out).
+- **New Game Styles:** `bodycam` (fisheye barrel warp, cool tactical grade, highlight bloom, blinking `REC` timestamp) and `cyberpunk` (glowing cyan/magenta neon edges & synthwave grade).
+- **Customizable Game HUDs:** Custom Pilot Callsign + individual toggles for Crosshair, Speed/Score, and Timer/REC.
+
+## [0.2.0] - 2026-12-13
+
+### Added
+- Full English UI, CLI, and GitHub showcase README (`fpv-analog-upscaler`).
+- **2-Stage AI RF Interference Filter:** `RIFE 4.9` (1–4 frame dropout & horizontal tear-bar repair) + `FastDVDnet` (5-frame temporal AI denoiser).
+- **Game-Style Engine & 2× FPS Boost:** `borderlands`, `anime_shinkai`, `anime_hayao`, `ps2_arcade`, `pixel_retro`, `RIFE` 2× FPS interpolation, and motion-reactive HUDs (`arcade`, `scifi`, `retro`).
+
+## [0.1.0] - 2026-12-13
+
+### Added
+- Initial DirectML GPU (`onnxruntime-directml`) + AMD AMF (`hevc_amf`, `av1_amf`, `h264_amf`) zero-temp-PNG streaming upscaling pipeline.
+- Three FPV presets (`Clean Retro FPV`, `AI Balanced`, `AI Max Detail`), local FastAPI Web GUI with synchronized 5-second Before/After split-screen slider, and Rich CLI.

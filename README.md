@@ -9,6 +9,8 @@
 [![AMD AMF](https://img.shields.io/badge/AMD%20AMF-HEVC%20%7C%20AV1%20%7C%20H.264-ED1C24?logo=amd&logoColor=white)](#onnx-models--rx-7800-xt-benchmarks)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Streaming%20Pipe-007808?logo=ffmpeg&logoColor=white)](#pipeline-architecture)
 [![FastAPI](https://img.shields.io/badge/Web%20GUI-FastAPI-009688?logo=fastapi&logoColor=white)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/x-actly/fpv-analog-upscaler?color=ef4444)](https://github.com/x-actly/fpv-analog-upscaler/releases/latest)
 
 *Built and tuned specifically for 5.8 GHz analog Tiny Whoop & FPV DVR recordings (e.g. **BetaFPV Air65 / C03**, Skyzone, FatShark, EV800D) on Windows AMD GPUs — zero ROCm/WSL2 headaches, zero temporary PNG folders.*
 
@@ -108,21 +110,33 @@ All models run natively on Windows via **`onnxruntime-directml`** and download a
 
 ## Installation
 
-### Prerequisites
+### Option A: Portable Windows ZIP (Recommended — Zero Setup!)
+No Python or FFmpeg installation required:
+1. Download **`fpv-analog-upscaler-v1.0.0-win64-portable.zip`** from the [**Latest GitHub Release**](https://github.com/x-actly/fpv-analog-upscaler/releases/latest).
+2. Extract the ZIP anywhere (e.g. `D:\Tools\fpv-analog-upscaler\`).
+3. Double-click **`start_gui.bat`** — the Web GUI opens automatically at **http://127.0.0.1:8765**.
+
+*(ONNX AI models are downloaded automatically on first use into `models/`.)*
+
+### Option B: From Source (Git Clone + 1-Click `install.bat`)
+
+#### Prerequisites
 * **Windows 10 / 11** with any DirectX 12 GPU (tested on **AMD Radeon RX 7800 XT 16 GB**; DirectML also supports AMD RX 6000/7000/9000, NVIDIA GTX/RTX, and Intel Arc)
 * **Python 3.10 – 3.12**
-* **FFmpeg & FFprobe** available on `PATH` (a full GPL build with `--enable-amf` is recommended for AMD hardware encoding, e.g. from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) or [gyan.dev](https://www.gyan.dev/ffmpeg/builds/))
+* **FFmpeg & FFprobe** on `PATH` or placed in `bin/` (GPL build with `--enable-amf` recommended)
 
-### Setup
+#### Setup
 
 ```powershell
 git clone https://github.com/x-actly/fpv-analog-upscaler.git
 cd fpv-analog-upscaler
 
+# Option 1: Double-click install.bat (creates .venv, installs DirectML deps, checks FFmpeg)
+.\install.bat
+
+# Option 2: Manual setup
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e .
-
-# Verify DirectML GPU, FFmpeg filters, and AMD AMF hardware encoders
 .venv\Scripts\fpv-analog-upscaler.exe check
 ```
 
