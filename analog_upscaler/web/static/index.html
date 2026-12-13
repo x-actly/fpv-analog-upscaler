@@ -438,6 +438,62 @@
       display: none;
       z-index: 100;
     }
+
+    /* Cursor-following Rich Tooltip */
+    .tip-popup {
+      position: fixed;
+      top: 0;
+      left: 0;
+      max-width: 330px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: rgba(15, 21, 34, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      color: var(--text);
+      font-size: 12.2px;
+      line-height: 1.45;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      z-index: 9999;
+      backdrop-filter: blur(8px);
+    }
+    .tip-popup.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .tip-popup .tip-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    [data-tip] {
+      cursor: help;
+    }
+    label[data-tip], .checkbox-row[data-tip], button[data-tip], [data-tip] select, [data-tip] input[type="range"] {
+      cursor: pointer;
+    }
+    [data-tip] input[type="text"] {
+      cursor: text;
+    }
+    .has-tip-dot::after {
+      content: " ?";
+      display: inline-grid;
+      place-items: center;
+      width: 14px;
+      height: 14px;
+      margin-left: 5px;
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      vertical-align: middle;
+    }
   </style>
 </head>
 <body>
@@ -476,7 +532,7 @@
       <div class="card">
         <h2>
           <span>2. Choose FPV Preset</span>
-          <button class="btn-sm" id="btnSavePreset" title="Save all current settings as a reusable preset">+ Save Preset</button>
+          <button class="btn-sm" id="btnSavePreset" data-tip-title="Save Custom Preset" data-tip="Saves all your current RF filter, Game Style, HUD, Audio, Resolution, and Fine-Tuning settings under a custom name so you can reapply them in one click.">+ Save Preset</button>
         </h2>
         <div class="preset-list" id="presetList"></div>
       </div>
@@ -488,31 +544,31 @@
           <span id="rfModelBadges" style="font-size:11px; text-transform:none; color:#86efac;"></span>
         </h2>
 
-        <label class="checkbox-row" style="margin-bottom:8px;">
+        <label class="checkbox-row" style="margin-bottom:8px;" data-tip-title="Glitch &amp; Tear-Bar Repair (RIFE 4.9 AI)" data-tip="Detects 5.8 GHz analog multipath interference by comparing each row against neighboring frames (immune to normal flight motion and static Betaflight OSD). Completely replaces 1–4 frame static flashes/blackouts using RIFE AI interpolation, and smoothly patches isolated horizontal static tear bars while keeping the clean image and OSD untouched.">
           <input type="checkbox" id="chkRfGlitch" checked />
-          <span><strong>Glitch &amp; Tear-Bar Repair</strong> <small style="color:var(--muted);">(RIFE AI • 1–4 frame flashes &amp; bars)</small></span>
+          <span><strong class="has-tip-dot">Glitch &amp; Tear-Bar Repair</strong> <small style="color:var(--muted);">(RIFE AI • 1–4 frame flashes &amp; bars)</small></span>
         </label>
         <div class="grid-2" id="rfGlitchOpts" style="margin-bottom:10px;">
-          <div class="field" style="margin-bottom:0;">
-            <label>Sensitivity</label>
+          <div class="field" style="margin-bottom:0;" data-tip-title="Glitch Detection Sensitivity" data-tip="Controls how easily a frame or horizontal row band is flagged as RF interference. Low: only severe white/black flashes and heavy snow bursts. Medium (recommended): catches typical indoor/outdoor multipath bars without false positives. High: aggressive cleanup for very noisy flights (may soften sudden hard crashes).">
+            <label><span class="has-tip-dot">Sensitivity</span></label>
             <select id="selRfSensitivity">
               <option value="low">Low (strong flashes only)</option>
               <option value="medium" selected>Medium (recommended)</option>
               <option value="high">High (aggressive)</option>
             </select>
           </div>
-          <div class="field" style="margin-bottom:0;">
-            <label>Max Dropout Frames <b id="lblMaxDropout">4</b></label>
+          <div class="field" style="margin-bottom:0;" data-tip-title="Max Dropout Frames" data-tip="Maximum length of a consecutive full-frame RF dropout (1 to 6 frames) that RIFE AI will synthesize between clean neighbor frames. Longer total signal losses (e.g. behind thick concrete) are left untouched to avoid visual warping.">
+            <label><span class="has-tip-dot">Max Dropout Frames</span> <b id="lblMaxDropout">4</b></label>
             <input type="range" id="rngMaxDropout" min="1" max="6" value="4" />
           </div>
         </div>
 
-        <label class="checkbox-row" style="margin-bottom:8px; padding-top:8px; border-top:1px solid var(--border);">
+        <label class="checkbox-row" style="margin-bottom:8px; padding-top:8px; border-top:1px solid var(--border);" data-tip-title="5-Frame AI RF Denoiser (FastDVDnet)" data-tip="Runs a 5-frame temporal video neural network (frames t-2 to t+2) on your GPU via DirectML before upscaling. Separates random analog RF snow and chroma banding from real moving geometry, drastically reducing AI upscaler flicker while preserving edges and OSD readability.">
           <input type="checkbox" id="chkAiDenoise" checked />
-          <span><strong>5-Frame AI RF Denoiser</strong> <small style="color:var(--muted);">(FastDVDnet • static snow &amp; chroma)</small></span>
+          <span><strong class="has-tip-dot">5-Frame AI RF Denoiser</strong> <small style="color:var(--muted);">(FastDVDnet • static snow &amp; chroma)</small></span>
         </label>
-        <div class="field" id="aiDenoiseOpts" style="margin-bottom:2px;">
-          <label>AI Denoise Strength (Sigma) <b id="lblAiSigma">18</b></label>
+        <div class="field" id="aiDenoiseOpts" style="margin-bottom:2px;" data-tip-title="AI Denoise Strength (Sigma)" data-tip="Controls FastDVDnet's noise-level conditioning (5–50). Values 10–15 preserve natural analog texture; 18–24 is the sweet spot for BetaFPV Air65 indoor/outdoor snow; 30–50 aggressively cleans heavy long-range static (slightly smoother textures).">
+          <label><span class="has-tip-dot">AI Denoise Strength (Sigma)</span> <b id="lblAiSigma">18</b></label>
           <input type="range" id="rngAiSigma" min="5" max="50" value="18" />
         </div>
       </div>
@@ -524,8 +580,8 @@
           <span id="styleModelBadges" style="font-size:11px; text-transform:none; color:#fde047;"></span>
         </h2>
 
-        <div class="field">
-          <label>Video Game Visual Style</label>
+        <div class="field" data-tip-title="Video Game Visual Style" data-tip="Stylizes your FPV clip to look like a video game: Borderlands (flicker-free cel-shading + comic ink outlines), AnimeGANv3 Shinkai/Hayao (DirectML AI anime &amp; Zelda/Ghibli game worlds), Bodycam (Unrecord fisheye, highlight bloom &amp; REC stamp), Cyberpunk (glowing cyan/magenta neon edges), PS2 Arcade (bloom, chromatic aberration &amp; scanlines), or Retro 16-Bit Pixel-Art (Bayer dithering + crisp pixel blocks).">
+          <label><span class="has-tip-dot">Video Game Visual Style</span></label>
           <select id="selGameStyle">
             <option value="none" selected>Off (Standard FPV Upscaling)</option>
             <option value="borderlands">Borderlands / Cel-Shading (Ink Outlines, Zero Flicker)</option>
@@ -538,14 +594,14 @@
           </select>
         </div>
 
-        <div class="field" id="gameIntensityWrap">
-          <label>Style Intensity <b id="lblGameIntensity">85%</b></label>
+        <div class="field" id="gameIntensityWrap" data-tip-title="Style Intensity" data-tip="Controls how strongly the selected Game Style is applied (15%–100%). Lower values blend more of the realistic upscaled footage back in; higher values increase comic ink thickness, neon glow, fisheye curve, or retro pixel block size.">
+          <label><span class="has-tip-dot">Style Intensity</span> <b id="lblGameIntensity">85%</b></label>
           <input type="range" id="rngGameIntensity" min="15" max="100" value="85" />
         </div>
 
         <div class="grid-2" style="align-items:center; margin-bottom:8px;">
-          <div class="field" style="margin-bottom:0;">
-            <label>Game HUD Overlay</label>
+          <div class="field" style="margin-bottom:0;" data-tip-title="Game HUD Overlay" data-tip="Renders a crisp, resolution-native video-game HUD directly onto the output video. The speed/boost gauge and retro score react live to your actual flight motion. Choose Arcade Racer, Sci-Fi Drone, or Retro 16-Bit.">
+            <label><span class="has-tip-dot">Game HUD Overlay</span></label>
             <select id="selGameHud">
               <option value="off" selected>Off (No HUD)</option>
               <option value="arcade">Arcade Racer (Boost + Timer)</option>
@@ -553,21 +609,21 @@
               <option value="retro">Retro 16-Bit (1UP + Score)</option>
             </select>
           </div>
-          <label class="checkbox-row" style="margin-top:16px;">
+          <label class="checkbox-row" style="margin-top:16px;" data-tip-title="2× FPS Boost (RIFE 4.9 AI)" data-tip="Doubles your video frame rate (e.g. 30 → 60 fps or 60 → 120 fps) by synthesizing AI motion-compensated intermediate frames on your GPU. Gives analog footage an ultra-smooth modern game-engine feel (doubles total frame count to render).">
             <input type="checkbox" id="chkFpsBoost" />
-            <span><strong>2× FPS Boost</strong> <small style="color:var(--muted);">(RIFE AI)</small></span>
+            <span><strong class="has-tip-dot">2× FPS Boost</strong> <small style="color:var(--muted);">(RIFE AI)</small></span>
           </label>
         </div>
 
         <div id="hudCustomBox" style="padding-top:8px; border-top:1px solid var(--border);">
-          <div class="field" style="margin-bottom:8px;">
-            <label>Pilot Callsign (HUD / Bodycam Stamp)</label>
+          <div class="field" style="margin-bottom:8px;" data-tip-title="Pilot Callsign" data-tip="Custom pilot name or drone ID displayed inside the Game HUD and inside the Bodycam top-right REC timestamp (e.g. AIR65 or X-ACTLY).">
+            <label><span class="has-tip-dot">Pilot Callsign (HUD / Bodycam Stamp)</span></label>
             <input type="text" id="txtCallsign" value="AIR65" maxlength="20" placeholder="e.g. AIR65 // X-ACTLY" />
           </div>
           <div class="grid-3">
-            <label class="checkbox-row compact"><input type="checkbox" id="chkHudCrosshair" checked /><span>Crosshair</span></label>
-            <label class="checkbox-row compact"><input type="checkbox" id="chkHudSpeed" checked /><span>Speed / Score</span></label>
-            <label class="checkbox-row compact"><input type="checkbox" id="chkHudTimer" checked /><span>Timer / REC</span></label>
+            <label class="checkbox-row compact" data-tip-title="HUD Crosshair" data-tip="Show or hide the center aim reticle / horizon brackets. Disable if it overlaps your Betaflight artificial horizon or center crosshair."><input type="checkbox" id="chkHudCrosshair" checked /><span>Crosshair</span></label>
+            <label class="checkbox-row compact" data-tip-title="HUD Speed / Score" data-tip="Show or hide the motion-reactive speed/boost bar (Arcade/Sci-Fi) or live 1UP score counter (Retro)."><input type="checkbox" id="chkHudSpeed" checked /><span>Speed / Score</span></label>
+            <label class="checkbox-row compact" data-tip-title="HUD Timer / Bodycam REC" data-tip="Show or hide the stopwatch/telemetry strip in Game HUDs, or the blinking REC date/time stamp in Bodycam mode."><input type="checkbox" id="chkHudTimer" checked /><span>Timer / REC</span></label>
           </div>
         </div>
       </div>
@@ -576,8 +632,8 @@
       <div class="card">
         <h2>5. Output, Audio &amp; Hardware Export</h2>
         <div class="grid-2">
-          <div class="field">
-            <label>Target Resolution</label>
+          <div class="field" data-tip-title="Target Resolution" data-tip="Final output video height. Tip for YouTube: exporting in 1440p or 4K forces YouTube to use its high-bitrate VP9/AV1 codec, dramatically reducing compression artifacts on fast FPV flights.">
+            <label><span class="has-tip-dot">Target Resolution</span></label>
             <select id="selResolution">
               <option value="1080p">1080p (Full HD)</option>
               <option value="1440p" selected>1440p (YouTube VP9/AV1)</option>
@@ -586,8 +642,8 @@
               <option value="native_4x">Native 4×</option>
             </select>
           </div>
-          <div class="field">
-            <label>Aspect Ratio</label>
+          <div class="field" data-tip-title="Aspect Ratio &amp; Framing" data-tip="Keep Original preserves native 4:3 (e.g. 1920×1440). 16:9 Pillarbox centers 4:3 with black sidebars for widescreen players. 9:16 Vertical creates 1080×1920 / 1440×2560 clips for YouTube Shorts, Instagram Reels &amp; TikTok (either sharp video over a blurred background or centered crop).">
+            <label><span class="has-tip-dot">Aspect Ratio</span></label>
             <select id="selAspect">
               <option value="keep" selected>Keep Original (4:3)</option>
               <option value="pillarbox_16_9">16:9 Pillarbox (YouTube)</option>
@@ -598,8 +654,8 @@
           </div>
         </div>
         <div class="grid-2">
-          <div class="field">
-            <label>Hardware Encoder</label>
+          <div class="field" data-tip-title="Hardware Video Encoder" data-tip="Auto Hardware automatically picks the fastest verified GPU encoder on your system (AMD AMF, NVIDIA NVENC, or Intel QSV) with CPU fallback. HEVC (H.265) offers the best mix of speed, quality &amp; compatibility; AV1 delivers the best quality per megabyte for YouTube.">
+            <label><span class="has-tip-dot">Hardware Encoder</span></label>
             <select id="selEncoder">
               <optgroup label="Auto-Detect GPU (Recommended)">
                 <option value="auto_hevc" selected>Auto Hardware HEVC (H.265)</option>
@@ -627,8 +683,8 @@
               </optgroup>
             </select>
           </div>
-          <div class="field">
-            <label>Quality</label>
+          <div class="field" data-tip-title="Encoding Quality" data-tip="Controls encoder quantization / bitrate target. Balanced = compact file size for Discord/sharing. High (recommended) = crisp YouTube master quality. Archival = near-lossless master for further editing in DaVinci Resolve or Premiere.">
+            <label><span class="has-tip-dot">Quality</span></label>
             <select id="selQuality">
               <option value="balanced">Balanced (compact)</option>
               <option value="high" selected>High (recommended)</option>
@@ -638,8 +694,8 @@
         </div>
 
         <!-- Audio & Background Music -->
-        <div class="field" style="padding-top:8px; border-top:1px solid var(--border);">
-          <label>Audio / Background Music</label>
+        <div class="field" style="padding-top:8px; border-top:1px solid var(--border);" data-tip-title="Audio &amp; Background Music" data-tip="Keep Original copies DVR audio as AAC. Mute removes audio completely. Remove VTX Hum &amp; Hiss applies bandpass + FFT denoising to clean up analog DVR buzzing. Background Music muxes an MP3/WAV track (auto-looped &amp; trimmed with smooth fade-in/out).">
+          <label><span class="has-tip-dot">Audio / Background Music</span></label>
           <select id="selAudioMode">
             <option value="keep" selected>Keep Original Audio</option>
             <option value="mute">Mute (No Audio)</option>
@@ -654,11 +710,11 @@
             <span id="lblMusicFile" style="font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">No track selected</span>
           </div>
           <div class="grid-2">
-            <div class="field" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:0;" data-tip-title="Music Volume" data-tip="Adjusts the background music loudness (10%–150%).">
               <label>Volume <b id="lblMusicVol">75%</b></label>
               <input type="range" id="rngMusicVol" min="10" max="150" value="75" />
             </div>
-            <div class="field" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:0;" data-tip-title="Music Fade In / Out" data-tip="Applies a smooth audio fade-in at the start and fade-out at the end of your video (in seconds).">
               <label>Fade In/Out <b id="lblMusicFade">1.5s</b></label>
               <input type="range" id="rngMusicFade" min="0" max="50" value="15" />
             </div>
@@ -668,22 +724,22 @@
         <details id="tuningDetails">
           <summary>Fine-Tuning (AI Model, OSD Blend, Denoise, CAS Sharpen)</summary>
 
-          <div class="field">
-            <label>AI Upscale Model (DirectML ONNX)</label>
+          <div class="field" data-tip-title="AI Upscale Model (DirectML ONNX)" data-tip="General v3 (4× Compact): fastest all-rounder with minimal oil-painting look. x2plus (2× RRDB): heaviest natural detail with fewer hallucinations &amp; cleaner OSD for 1080p/1440p. x4plus (4× RRDB): maximum texture reconstruction for 4K (slower). Drop any custom .onnx file into models/ to use it here.">
+            <label><span class="has-tip-dot">AI Upscale Model (DirectML ONNX)</span></label>
             <div class="model-row">
               <select id="selModel"></select>
               <button class="btn-sm" id="btnDownloadModel" title="Pre-download model">Load</button>
             </div>
           </div>
 
-          <div class="field">
-            <label>AI Blend Ratio (vs. Original for Crisp OSD) <b id="lblBlend">68%</b></label>
+          <div class="field" data-tip-title="AI Blend Ratio (OSD Protection)" data-tip="Mixes the AI upscaled frame with the clean Lanczos-scaled original (0%–100%). Keeping this around 60–75% prevents AI models from smearing Betaflight OSD pixel fonts and eliminates artificial plastic textures. Setting 0% disables AI upscaling entirely.">
+            <label><span class="has-tip-dot">AI Blend Ratio (vs. Original for Crisp OSD)</span> <b id="lblBlend">68%</b></label>
             <input type="range" id="rngBlend" min="0" max="100" value="68" />
           </div>
 
           <div class="grid-2">
-            <div class="field">
-              <label>Classic FFmpeg Denoise</label>
+            <div class="field" data-tip-title="Classic FFmpeg Denoise" data-tip="Fast non-AI temporal &amp; spatial smoothing (atadenoise + hqdn3d). Automatically bypassed when the 5-Frame AI RF Denoiser (FastDVDnet) is turned on to avoid double-smoothing details.">
+              <label><span class="has-tip-dot">Classic FFmpeg Denoise</span></label>
               <select id="selDenoise">
                 <option value="off">Off</option>
                 <option value="light" selected>Light (atadenoise)</option>
@@ -691,8 +747,8 @@
                 <option value="strong">Strong (heavy static)</option>
               </select>
             </div>
-            <div class="field">
-              <label>Deinterlacing</label>
+            <div class="field" data-tip-title="Deinterlacing (bwdif)" data-tip="Removes horizontal combing lines from interlaced analog PAL/NTSC DVR files. Auto activates only when the file is flagged interlaced. Bob → 2× FPS converts each interlaced field into a full frame (25→50 or 30→60 fps).">
+              <label><span class="has-tip-dot">Deinterlacing</span></label>
               <select id="selDeinterlace">
                 <option value="auto" selected>Auto (bwdif)</option>
                 <option value="on">Force On</option>
@@ -703,23 +759,23 @@
           </div>
 
           <div class="grid-2">
-            <div class="field">
-              <label>AMD CAS Sharpen <b id="lblSharpen">0.22</b></label>
+            <div class="field" data-tip-title="AMD FidelityFX CAS Sharpen" data-tip="Contrast Adaptive Sharpening applied after upscaling. Enhances soft edges while avoiding bright halo artifacts around high-contrast lines and OSD text. Recommended: 0.20–0.45.">
+              <label><span class="has-tip-dot">AMD CAS Sharpen</span> <b id="lblSharpen">0.22</b></label>
               <input type="range" id="rngSharpen" min="0" max="100" value="22" />
             </div>
-            <div class="field">
-              <label>Film Grain (Anti-Banding) <b id="lblGrain">3</b></label>
+            <div class="field" data-tip-title="Anti-Banding Film Grain" data-tip="Adds subtle fine temporal grain (0–15) to prevent blocky color banding in skies/walls and encourage YouTube's encoder to preserve sharpness. Recommended: 2–4 (0 = off).">
+              <label><span class="has-tip-dot">Film Grain (Anti-Banding)</span> <b id="lblGrain">3</b></label>
               <input type="range" id="rngGrain" min="0" max="15" value="3" />
             </div>
           </div>
 
-          <label class="checkbox-row" style="margin-bottom:8px;">
+          <label class="checkbox-row" style="margin-bottom:8px;" data-tip-title="Analog Color &amp; Contrast Lift" data-tip="Applies a gentle contrast (+5%), saturation (+10%), and gamma lift tuned to bring flat, washed-out analog cameras (like the BetaFPV C03) to life without clipping highlights.">
             <input type="checkbox" id="chkColorBoost" checked />
-            <span>Analog Color &amp; Contrast Lift (great for BetaFPV C03)</span>
+            <span class="has-tip-dot">Analog Color &amp; Contrast Lift (great for BetaFPV C03)</span>
           </label>
 
-          <div class="field" style="margin-bottom:0;">
-            <label>DirectML GPU Device (Multi-GPU Systems)</label>
+          <div class="field" style="margin-bottom:0;" data-tip-title="DirectML GPU Device ID" data-tip="Selects which DirectX 12 GPU runs ONNX AI inference (Real-ESRGAN, RIFE, FastDVDnet, AnimeGANv3) on multi-GPU systems (e.g. laptop iGPU + dedicated dGPU). GPU 0 is your primary graphics adapter.">
+            <label><span class="has-tip-dot">DirectML GPU Device (Multi-GPU Systems)</span></label>
             <select id="selGpuDevice">
               <option value="0" selected>GPU 0 (Primary DirectX 12 GPU)</option>
               <option value="1">GPU 1 (Secondary GPU)</option>
@@ -759,10 +815,10 @@
           </div>
           <div class="trim-bar" id="trimBar" style="opacity:0.5;">
             <div class="trim-btns">
-              <button class="btn-sm" id="btnSetTrimIn" disabled>Set Trim In</button>
-              <button class="btn-sm" id="btnSetTrimOut" disabled>Set Trim Out</button>
-              <button class="btn-sm" id="btnResetTrim" disabled>Reset Trim</button>
-              <button class="btn-sm btn-cyan" id="btnSetPreviewHere" disabled>Use as 5s Preview Start</button>
+              <button class="btn-sm" id="btnSetTrimIn" disabled data-tip-title="Set Trim In" data-tip="Marks the current video playback position as the start point for full rendering and batch queue export (cuts off takeoff/arming static).">Set Trim In</button>
+              <button class="btn-sm" id="btnSetTrimOut" disabled data-tip-title="Set Trim Out" data-tip="Marks the current video playback position as the end point for full rendering and batch queue export (cuts off crash or disarm static).">Set Trim Out</button>
+              <button class="btn-sm" id="btnResetTrim" disabled data-tip-title="Reset Trim" data-tip="Clears In/Out markers so the entire source clip is rendered.">Reset Trim</button>
+              <button class="btn-sm btn-cyan" id="btnSetPreviewHere" disabled data-tip-title="Jump 5s Preview Here" data-tip="Copies the current playback timestamp as the start time for the 5-second Before/After comparison and switches directly to the comparison tab.">Use as 5s Preview Start</button>
             </div>
             <span class="trim-info" id="lblTrimRange">Full clip</span>
           </div>
@@ -799,7 +855,7 @@
 
           <div class="player-bar" id="playerBar">
             <button class="btn-sm" id="btnPlayPause">Pause</button>
-            <button class="btn-sm" id="btnSlowMo" title="Slow motion to inspect flicker and OSD">0.5×</button>
+            <button class="btn-sm" id="btnSlowMo" data-tip-title="0.5× Slow Motion" data-tip="Plays both Original and Upscaled clips at half speed so you can closely inspect AI flicker, RF glitch repairs, and Betaflight OSD sharpness.">0.5×</button>
             <input type="range" id="rngSeek" min="0" max="5" step="0.02" value="0" />
             <span id="lblPlayback">0.0s / 5.0s</span>
             <a id="lnkSbs" href="#" target="_blank" style="display:none; color:var(--cyan); font-size:12px; font-weight:600; text-decoration:none;">Split MP4</a>
@@ -827,7 +883,7 @@
           <div class="render-actions">
             <button class="btn-danger" id="btnCancel" style="display:none;">Cancel</button>
             <button class="btn-cyan" id="btnPreviewQuick" disabled>5s Preview</button>
-            <button class="btn-purple" id="btnAddQueue" disabled>+ Add to Queue</button>
+            <button class="btn-purple" id="btnAddQueue" disabled data-tip-title="Add to Batch Render Queue" data-tip="Snapshots the current video, Trim In/Out points, and all settings as a job in the Batch Queue below so you can process multiple flights automatically back-to-back.">+ Add to Queue</button>
             <button class="btn-primary" id="btnUpscale" disabled>Upscale Full Video (MP4)</button>
           </div>
         </div>
@@ -873,6 +929,10 @@
   </main>
 
   <div class="toast" id="toast"></div>
+  <div class="tip-popup" id="tipPopup">
+    <div class="tip-title" id="tipTitle"></div>
+    <div id="tipBody"></div>
+  </div>
 
   <script>
     const state = {
@@ -1786,6 +1846,56 @@
     ["selResolution", "selAspect", "selEncoder", "selQuality"].forEach(id => {
       $(id).onchange = updateRenderSummary;
     });
+
+    // --- Instant Cursor-Following Tooltips ---
+    (function initTooltips() {
+      const popup = $("tipPopup");
+      const titleEl = $("tipTitle");
+      const bodyEl = $("tipBody");
+      let activeEl = null;
+
+      function positionTip(ev) {
+        const pad = 16;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const rect = popup.getBoundingClientRect();
+        let x = ev.clientX + pad;
+        let y = ev.clientY + pad;
+        if (x + rect.width > vw - 12) x = Math.max(12, ev.clientX - rect.width - pad);
+        if (y + rect.height > vh - 12) y = Math.max(12, ev.clientY - rect.height - pad);
+        popup.style.left = `${x}px`;
+        popup.style.top = `${y}px`;
+      }
+
+      document.addEventListener("pointermove", (ev) => {
+        const target = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+        if (!target) {
+          if (activeEl) {
+            activeEl = null;
+            popup.classList.remove("show");
+          }
+          return;
+        }
+        if (target !== activeEl) {
+          activeEl = target;
+          const tTitle = target.getAttribute("data-tip-title") || "";
+          titleEl.textContent = tTitle;
+          titleEl.style.display = tTitle ? "block" : "none";
+          bodyEl.textContent = target.getAttribute("data-tip") || "";
+          popup.classList.add("show");
+        }
+        positionTip(ev);
+      });
+
+      function hideTip() {
+        activeEl = null;
+        popup.classList.remove("show");
+      }
+      document.addEventListener("pointerdown", hideTip);
+      document.addEventListener("pointerleave", hideTip);
+      window.addEventListener("scroll", hideTip, true);
+      window.addEventListener("blur", hideTip);
+    })();
 
     loadStatus();
   </script>

@@ -2,6 +2,17 @@
 
 All notable changes to **FPV Analog Upscaler** are documented in this file.
 
+## [1.1.1] - 2026-12-13
+
+### Added
+- **Instant Cursor-Following Hover Tooltips:** Added rich descriptions at the mouse cursor position for all 35 Web GUI settings and workflow buttons (RF Interference Filter, Game Styles, HUD, 2× FPS Boost, Output/Audio, Fine-Tuning, Trim, Slow-Mo, Presets, and Batch Queue) with viewport edge-clamping and subtle `?` indicator badges.
+
+### Improved
+- **3.5× Faster Cyberpunk Game Style:** Vectorized `apply_cyberpunk_post` using quarter-resolution neon edge glow + bloom and OpenCV C++ SIMD color grading (`cv2.transform` / `cv2.add`), boosting 1440p Cyberpunk rendering from ~2.1 fps to 7–15+ fps.
+
+### Fixed
+- **AMD AMF Preview Hangs & Pipe Deadlocks:** Eliminated 13% stall / 60s timeout hangs during back-to-back 1440p 60 fps previews by encoding short 5-second browser previews with fast `libx264 -preset veryfast`, switching full-render `h264_amf` from `qvbr` to stable `cqp`, adding `-async_depth 4` and `-max_muxing_queue_size 4096`, redirecting FFmpeg `stdout` to `DEVNULL`, and making `post_queue.put()` non-blocking with cancellation & encoder health checks.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fpv-analog-upscaler"
-version = "1.1.0"
+version = "1.1.1"
 description = "Cross-Vendor DirectML GPU (AMD AMF / NVIDIA NVENC / Intel QSV) Hybrid AI Upscaler, RF Interference Filter, 2x FPS Boost, and Game-Style Engine for Analog FPV DVR footage"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -133,6 +133,7 @@ def build_encoder_args(encoder: str, quality: str) -> List[str]:
             "-quality", "quality",
             "-rc", "qvbr",
             "-qvbr_quality_level", qvbr,
+            "-async_depth", "4",
             "-high_motion_quality_boost_enable", "true",
             "-tag:v", "hvc1",
         ]
@@ -144,6 +145,7 @@ def build_encoder_args(encoder: str, quality: str) -> List[str]:
             "-quality", "quality",
             "-rc", "qvbr",
             "-qvbr_quality_level", qvbr,
+            "-async_depth", "4",
             "-high_motion_quality_boost_enable", "true",
         ]
 
@@ -155,7 +157,8 @@ def build_encoder_args(encoder: str, quality: str) -> List[str]:
             "-quality", "quality",
             "-rc", "qvbr",
             "-qvbr_quality_level", qvbr,
-            "-profile", "high",
+            "-async_depth", "4",
+            "-profile:v", "high",
         ]
 
     # --- NVIDIA NVENC ---
@@ -714,10 +717,16 @@ def upscale_video(
         enc_cmd += ["-vf", ",".join(post_filters)]
     enc_cmd += build_encoder_args(encoder_used, settings.quality)
     enc_cmd += audio_out_args
-    enc_cmd += ["-movflags", "+faststart", str(out_path)]
+    enc_cmd += ["-max_muxing_queue_size", "4096", "-movflags", "+faststart", str(out_path)]
 
     dec_proc = subprocess.Popen(dec_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=4 * 1024 * 1024)
-    enc_proc = subprocess.Popen(enc_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=16 * 1024 * 1024)
+    enc_proc = subprocess.Popen(
+        enc_cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        bufsize=16 * 1024 * 1024,
+    )
 
     dec_err: List[str] = []
     enc_err: List[str] = []
@@ -871,7 +880,21 @@ def upscale_video(
                 work_frame = clean_frame
 
             ai_frame = upscaler.upscale_frame(work_frame) if upscaler is not None else None
-            post_queue.put((frames_done, work_frame, ai_frame))
+            # Put with timeout so cancel_event, writer_error, or early encoder exit never deadlock
+            while True:
+                if cancel_event and cancel_event.is_set():
+                    raise InterruptedError("Upscaling cancelled by user.")
+                if writer_error:
+                    raise writer_error[0]
+                if enc_proc.poll() is not None:
+                    raise RuntimeError(
+                        f"FFmpeg encoder exited unexpectedly ({enc_proc.returncode}): {' | '.join(enc_err[-5:])}"
+                    )
+                try:
+                    post_queue.put((frames_done, work_frame, ai_frame), timeout=0.5)
+                    break
+                except queue.Full:
+                    continue
             frames_done += 1
 
             if frames_done == 1 or frames_done % 3 == 0 or frames_done >= total_frames:
@@ -896,7 +919,16 @@ def upscale_video(
                     f"{pipeline_tag}: Frame {frames_done}/{total_frames} ({fps_now:.1f} fps){rf_hint}",
                 )
 
-        post_queue.put(None)
+        while True:
+            if writer_error:
+                raise writer_error[0]
+            try:
+                post_queue.put(None, timeout=0.5)
+                break
+            except queue.Full:
+                if cancel_event and cancel_event.is_set():
+                    raise InterruptedError("Upscaling cancelled by user.")
+                continue
         t_writer.join()
         if writer_error:
             raise writer_error[0]

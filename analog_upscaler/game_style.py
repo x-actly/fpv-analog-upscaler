@@ -314,55 +314,58 @@ def apply_bodycam_post(
 
 
 def apply_cyberpunk_post(frame_rgb: np.ndarray, intensity: float = 0.85) -> np.ndarray:
-    """Cyberpunk / Synthwave Neon style:
+    """Cyberpunk / Synthwave Neon style (SIMD/in-place optimized for high-res 1440p/4K):
     Glowing cyan/magenta neon edge highlights, deep violet-teal shadows, luminous bloom & CA split.
     """
     strength = float(np.clip(intensity, 0.15, 1.0))
     h, w, _ = frame_rgb.shape
 
-    # 1. Compute glowing neon edges at 1/2 resolution for speed & soft neon halo
-    half_w, half_h = max(64, w // 2), max(48, h // 2)
-    half = cv2.resize(frame_rgb, (half_w, half_h), interpolation=cv2.INTER_AREA)
-    gray = cv2.cvtColor(half, cv2.COLOR_RGB2GRAY)
+    # 1. Compute glowing neon edges + bloom at 1/4 resolution for soft wide halo & 4x speed!
+    qtr_w, qtr_h = max(64, w // 4), max(48, h // 4)
+    qtr = cv2.resize(frame_rgb, (qtr_w, qtr_h), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(qtr, cv2.COLOR_RGB2GRAY)
     gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
     mag = cv2.magnitude(gx, gy)
-    edge = np.clip((mag - 35.0) / 95.0, 0.0, 1.0)
+    edge = np.clip((mag - 32.0) * (1.0 / 90.0), 0.0, 1.0)
 
-    # Color horizontal/strong edges in hot magenta and vertical/medium edges in electric cyan
-    neon_half = np.zeros((half_h, half_w, 3), dtype=np.float32)
-    neon_half[:, :, 0] = edge * (245.0 * np.clip(np.abs(gy) / (mag + 1e-4) + 0.25, 0.0, 1.0))  # R (Magenta)
-    neon_half[:, :, 1] = edge * (235.0 * np.clip(np.abs(gx) / (mag + 1e-4) + 0.15, 0.0, 1.0))  # G (Cyan)
-    neon_half[:, :, 2] = edge * 255.0  # B (Both Cyan & Magenta!)
+    inv_mag = 1.0 / (mag + 1e-4)
+    neon_q = np.empty((qtr_h, qtr_w, 3), dtype=np.float32)
+    neon_q[:, :, 0] = edge * (245.0 * np.clip(np.abs(gy) * inv_mag + 0.25, 0.0, 1.0))
+    neon_q[:, :, 1] = edge * (235.0 * np.clip(np.abs(gx) * inv_mag + 0.15, 0.0, 1.0))
+    neon_q[:, :, 2] = edge * 255.0
 
-    neon_glow_half = cv2.GaussianBlur(neon_half, (0, 0), sigmaX=4.5) * 0.9 + neon_half * 0.45
-    neon_glow = cv2.resize(neon_glow_half, (w, h), interpolation=cv2.INTER_LINEAR)
-
-    # 2. Highlight Bloom (at 1/4 res)
-    qtr = cv2.resize(half, (max(48, w // 4), max(36, h // 4)), interpolation=cv2.INTER_AREA)
+    # Combine neon edge glow + highlight bloom while still at compact 1/4 resolution!
     bright = np.clip(qtr.astype(np.float32) - (185.0 - 25.0 * strength), 0.0, 255.0) * 2.5
-    bloom = cv2.resize(cv2.GaussianBlur(bright, (0, 0), sigmaX=7.5), (w, h), interpolation=cv2.INTER_LINEAR)
+    combined_glow_q = (
+        cv2.GaussianBlur(neon_q, (0, 0), sigmaX=3.2) * (0.62 * strength)
+        + neon_q * (0.28 * strength)
+        + cv2.GaussianBlur(bright, (0, 0), sigmaX=6.5) * (0.48 * strength)
+    )
+    glow_u8 = np.clip(combined_glow_q, 0.0, 255.0).astype(np.uint8)
+    glow_full = cv2.resize(glow_u8, (w, h), interpolation=cv2.INTER_LINEAR)
 
-    # 3. Horizontal Neon Chromatic Split
+    # 2. Horizontal Neon Chromatic Split (zero float32 full-frame copy!)
     shift = max(1, int(round((w / 1920.0) * (4.0 * strength))))
-    r_ch = np.roll(frame_rgb[:, :, 0], shift, axis=1)
-    g_ch = frame_rgb[:, :, 1]
-    b_ch = np.roll(frame_rgb[:, :, 2], -shift, axis=1)
-    base = np.stack([r_ch, g_ch, b_ch], axis=2).astype(np.float32)
+    base = frame_rgb.copy()
+    base[:, shift:, 0] = frame_rgb[:, :-shift, 0]
+    base[:, :-shift, 2] = frame_rgb[:, shift:, 2]
 
-    # 4. Deep Synthwave Violet/Teal Color Grading
-    lum = (0.299 * base[:, :, 0] + 0.587 * base[:, :, 1] + 0.114 * base[:, :, 2]) / 255.0
-    sh = np.clip(1.0 - lum * 1.4, 0.0, 1.0) * (34.0 * strength)
-    hi = np.clip((lum - 0.45) * 1.8, 0.0, 1.0) * (24.0 * strength)
-    base[:, :, 0] = np.clip(base[:, :, 0] * (1.0 - 0.12 * strength) + sh * 0.55 + hi * 0.95, 0, 255)
-    base[:, :, 1] = np.clip(base[:, :, 1] * (1.0 - 0.16 * strength) + sh * 0.15 + hi * 0.35, 0, 255)
-    base[:, :, 2] = np.clip(base[:, :, 2] * (1.0 + 0.14 * strength) + sh * 1.10 + hi * 0.70, 0, 255)
-
-    # Blend neon edge glow + highlight bloom
-    out = np.clip(base + neon_glow * (0.62 * strength) + bloom * (0.48 * strength), 0.0, 255.0).astype(np.uint8)
-    hsv = cv2.cvtColor(out, cv2.COLOR_RGB2HSV).astype(np.float32)
-    hsv[:, :, 1] = np.clip(hsv[:, :, 1] * (1.0 + 0.30 * strength), 0, 255)
-    return cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB)
+    # 3. Fast Synthwave Violet/Teal Color Matrix (C++ SIMD cv2.transform!) + Additive Neon Glow
+    s = strength
+    ccm = np.array(
+        [
+            [1.0 + 0.08 * s, -0.06 * s, 0.08 * s],
+            [-0.05 * s, 1.0 - 0.14 * s, 0.06 * s],
+            [0.06 * s, -0.04 * s, 1.0 + 0.22 * s],
+        ],
+        dtype=np.float32,
+    )
+    graded = cv2.transform(base, ccm)
+    # Subtle violet shadow lift + saturated neon additive blend (C++ saturating add!)
+    bias = np.array([int(8 * s), int(-4 * s), int(16 * s)], dtype=np.int16)
+    graded = np.clip(graded.astype(np.int16) + bias, 0, 255).astype(np.uint8)
+    return cv2.add(graded, glow_full)
 
 
 def apply_pixel_retro_post(
