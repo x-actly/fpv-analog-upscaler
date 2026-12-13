@@ -17,6 +17,7 @@
       --cyan: #38bdf8;
       --green: #22c55e;
       --yellow: #eab308;
+      --purple: #a855f7;
       --radius: 12px;
     }
     * { box-sizing: border-box; }
@@ -41,11 +42,7 @@
       z-index: 30;
       backdrop-filter: blur(10px);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .brand-logo {
       width: 38px;
       height: 38px;
@@ -78,17 +75,15 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
     main {
-      max-width: 1460px;
+      max-width: 1480px;
       margin: 0 auto;
-      padding: 20px 24px 40px;
+      padding: 20px 24px 44px;
       display: grid;
-      grid-template-columns: 440px 1fr;
+      grid-template-columns: 450px 1fr;
       gap: 20px;
       align-items: start;
     }
-    @media (max-width: 1080px) {
-      main { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 1080px) { main { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -98,20 +93,21 @@
     }
     .card h2 {
       margin: 0 0 12px;
-      font-size: 14px;
+      font-size: 13.5px;
       text-transform: uppercase;
       letter-spacing: 0.7px;
       color: var(--muted);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     /* Dropzone */
     .dropzone {
       border: 2px dashed #364561;
       border-radius: 10px;
-      padding: 22px 16px;
+      padding: 20px 16px;
       text-align: center;
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s;
@@ -123,11 +119,7 @@
     }
     .dropzone strong { display: block; font-size: 14px; margin-bottom: 4px; }
     .dropzone span { font-size: 12px; color: var(--muted); }
-    .local-path-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
+    .local-path-row { display: flex; gap: 8px; margin-top: 10px; }
     input[type="text"], select {
       width: 100%;
       background: var(--panel-2);
@@ -139,12 +131,7 @@
       outline: none;
     }
     input[type="text"]:focus, select:focus { border-color: var(--cyan); }
-    .meta-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
+    .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
     .meta-item {
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -160,11 +147,12 @@
       border: 1px solid var(--border);
       background: var(--panel-2);
       border-radius: 10px;
-      padding: 11px 13px;
+      padding: 10px 13px;
       cursor: pointer;
-      transition: border-color 0.18s, transform 0.12s, background 0.18s;
+      transition: border-color 0.18s, background 0.18s;
       text-align: left;
       color: var(--text);
+      position: relative;
     }
     .preset-card:hover { border-color: #4b5d80; }
     .preset-card.active {
@@ -172,13 +160,7 @@
       background: linear-gradient(135deg, rgba(239, 68, 68, 0.13), rgba(249, 115, 22, 0.08));
       box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35);
     }
-    .preset-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 3px;
-    }
+    .preset-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
     .preset-head strong { font-size: 14px; }
     .pill {
       font-size: 10px;
@@ -189,11 +171,22 @@
       color: #fdba74;
       border: 1px solid rgba(249, 115, 22, 0.45);
     }
-    .preset-tagline { font-size: 11.5px; color: var(--cyan); margin-bottom: 4px; }
-    .preset-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .pill.custom { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.45); }
+    .preset-del {
+      background: transparent;
+      border: none;
+      color: #fca5a5;
+      font-size: 14px;
+      padding: 0 5px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .preset-tagline { font-size: 11.5px; color: var(--cyan); margin-bottom: 3px; }
+    .preset-desc { font-size: 12px; color: var(--muted); line-height: 1.38; }
 
     /* Forms */
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .field { margin-bottom: 10px; }
     .field label {
       display: flex;
@@ -204,22 +197,9 @@
     }
     .field label b { color: var(--text); font-weight: 600; }
     input[type="range"] { width: 100%; accent-color: var(--accent-2); cursor: pointer; }
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      margin-top: 4px;
-      cursor: pointer;
-    }
-    details summary {
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--cyan);
-      user-select: none;
-      margin-bottom: 10px;
-    }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 4px; cursor: pointer; }
+    .checkbox-row.compact { font-size: 12px; margin-top: 0; }
+    details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--cyan); user-select: none; margin-bottom: 10px; }
     .model-row { display: flex; gap: 8px; align-items: center; }
 
     /* Buttons */
@@ -232,36 +212,68 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      transition: filter 0.15s, border-color 0.15s, transform 0.1s;
+      transition: filter 0.15s, border-color 0.15s;
     }
     button:hover:not(:disabled) { filter: brightness(1.12); border-color: #4f6285; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border-color: transparent;
-      color: #fff;
-    }
-    .btn-cyan {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      border-color: transparent;
-      color: #fff;
-    }
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.18);
-      border-color: rgba(239, 68, 68, 0.5);
-      color: #fca5a5;
-    }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+    .btn-cyan { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: transparent; color: #fff; }
+    .btn-purple { background: linear-gradient(135deg, #7c3aed, #a855f7); border-color: transparent; color: #fff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
 
-    /* Stage / A-B Compare */
+    /* Stage Tabs */
+    .stage-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      border-color: var(--cyan);
+      color: #fff;
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    /* Source & Trim Stage */
+    .source-stage {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 500px;
+      background: #05070b;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .source-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
+    .trim-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      background: var(--panel-2);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .trim-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .trim-info { font-size: 12px; color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* A/B Compare Stage */
     .preview-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       background: var(--panel-2);
-      padding: 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
     }
@@ -270,7 +282,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
-      max-height: 540px;
+      max-height: 500px;
       background: #05070b;
       border-radius: 10px;
       overflow: hidden;
@@ -366,34 +378,10 @@
       padding: 14px;
       margin-top: 14px;
     }
-    .progress-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-    .bar-bg {
-      height: 10px;
-      background: #0c1018;
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--cyan));
-      transition: width 0.2s ease;
-    }
-    .progress-stats {
-      display: flex;
-      justify-content: space-between;
-      margin-top: 8px;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .progress-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+    .bar-bg { height: 10px; background: #0c1018; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--cyan)); transition: width 0.2s ease; }
+    .progress-stats { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--muted); }
 
     /* Action Footer */
     .render-bar {
@@ -402,15 +390,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-top: 16px;
+      margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid var(--border);
     }
-    .render-actions { display: flex; gap: 10px; align-items: center; }
+    .render-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-    /* Outputs */
-    .output-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
-    .output-item {
+    /* Queue & Outputs */
+    .list-box { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .list-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -421,15 +409,21 @@
       border-radius: 8px;
       font-size: 13px;
     }
-    .output-item small { color: var(--muted); display: block; font-size: 11px; }
-    .output-item a {
-      color: var(--cyan);
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 12px;
+    .list-item small { color: var(--muted); display: block; font-size: 11px; margin-top: 2px; }
+    .list-item a { color: var(--cyan); text-decoration: none; font-weight: 600; font-size: 12px; white-space: nowrap; }
+    .list-item a:hover { text-decoration: underline; }
+    .q-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
       white-space: nowrap;
     }
-    .output-item a:hover { text-decoration: underline; }
+    .q-queued { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+    .q-running { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .q-done { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .q-error, .q-cancelled { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -467,9 +461,9 @@
       <div class="card">
         <h2>1. Analog Video Source (MP4)</h2>
         <div class="dropzone" id="dropzone">
-          <strong>Drop MP4 here or click to browse</strong>
+          <strong>Drop 1 MP4 to edit — or drop multiple to Queue</strong>
           <span>BetaFPV Air65 DVR, Skyzone, FatShark, EV800D (.mp4 / .avi / .mov)</span>
-          <input type="file" id="fileInput" accept="video/*,.mp4,.avi,.mov" hidden />
+          <input type="file" id="fileInput" accept="video/*,.mp4,.avi,.mov" multiple hidden />
         </div>
         <div class="local-path-row">
           <input type="text" id="localPathInput" placeholder="Or paste local file path (e.g. D:\FPV\Air65\clip.mp4)" />
@@ -480,7 +474,10 @@
 
       <!-- 2. Presets -->
       <div class="card">
-        <h2>2. Choose FPV Preset</h2>
+        <h2>
+          <span>2. Choose FPV Preset</span>
+          <button class="btn-sm" id="btnSavePreset" title="Save all current settings as a reusable preset">+ Save Preset</button>
+        </h2>
         <div class="preset-list" id="presetList"></div>
       </div>
 
@@ -512,7 +509,7 @@
 
         <label class="checkbox-row" style="margin-bottom:8px; padding-top:8px; border-top:1px solid var(--border);">
           <input type="checkbox" id="chkAiDenoise" checked />
-          <span><strong>5-Frame AI RF Denoiser</strong> <small style="color:var(--muted);">(FastDVDnet • static snow &amp; chroma noise)</small></span>
+          <span><strong>5-Frame AI RF Denoiser</strong> <small style="color:var(--muted);">(FastDVDnet • static snow &amp; chroma)</small></span>
         </label>
         <div class="field" id="aiDenoiseOpts" style="margin-bottom:2px;">
           <label>AI Denoise Strength (Sigma) <b id="lblAiSigma">18</b></label>
@@ -523,7 +520,7 @@
       <!-- 4. Game-Style & 2x FPS -->
       <div class="card">
         <h2>
-          <span>4. Game Style &amp; 2× FPS Boost</span>
+          <span>4. Game Style, HUD &amp; 2× FPS Boost</span>
           <span id="styleModelBadges" style="font-size:11px; text-transform:none; color:#fde047;"></span>
         </h2>
 
@@ -534,6 +531,8 @@
             <option value="borderlands">Borderlands / Cel-Shading (Ink Outlines, Zero Flicker)</option>
             <option value="anime_shinkai">AI Anime Game: Shinkai (AnimeGANv3 • Cel-Vivid)</option>
             <option value="anime_hayao">AI Zelda / Ghibli Game: Hayao (AnimeGANv3 • Painterly)</option>
+            <option value="bodycam">Bodycam / Unrecord Tactical (Fisheye, Bloom &amp; REC Stamp)</option>
+            <option value="cyberpunk">Cyberpunk / Synthwave Neon (Neon Edge Glow &amp; Bloom)</option>
             <option value="ps2_arcade">PS2 / Need-for-Speed Arcade (Bloom, CA &amp; Scanlines)</option>
             <option value="pixel_retro">Retro 16-Bit / PS1 Pixel-Art (Bayer Dithering)</option>
           </select>
@@ -544,7 +543,7 @@
           <input type="range" id="rngGameIntensity" min="15" max="100" value="85" />
         </div>
 
-        <div class="grid-2" style="align-items:center;">
+        <div class="grid-2" style="align-items:center; margin-bottom:8px;">
           <div class="field" style="margin-bottom:0;">
             <label>Game HUD Overlay</label>
             <select id="selGameHud">
@@ -556,14 +555,26 @@
           </div>
           <label class="checkbox-row" style="margin-top:16px;">
             <input type="checkbox" id="chkFpsBoost" />
-            <span><strong>2× FPS Boost</strong> <small style="color:var(--muted);">(RIFE AI 60/120fps)</small></span>
+            <span><strong>2× FPS Boost</strong> <small style="color:var(--muted);">(RIFE AI)</small></span>
           </label>
+        </div>
+
+        <div id="hudCustomBox" style="padding-top:8px; border-top:1px solid var(--border);">
+          <div class="field" style="margin-bottom:8px;">
+            <label>Pilot Callsign (HUD / Bodycam Stamp)</label>
+            <input type="text" id="txtCallsign" value="AIR65" maxlength="20" placeholder="e.g. AIR65 // X-ACTLY" />
+          </div>
+          <div class="grid-3">
+            <label class="checkbox-row compact"><input type="checkbox" id="chkHudCrosshair" checked /><span>Crosshair</span></label>
+            <label class="checkbox-row compact"><input type="checkbox" id="chkHudSpeed" checked /><span>Speed / Score</span></label>
+            <label class="checkbox-row compact"><input type="checkbox" id="chkHudTimer" checked /><span>Timer / REC</span></label>
+          </div>
         </div>
       </div>
 
-      <!-- 5. Export & Tuning -->
+      <!-- 5. Export, Audio & Fine-Tuning -->
       <div class="card">
-        <h2>5. Output &amp; Hardware Export</h2>
+        <h2>5. Output, Audio &amp; Hardware Export</h2>
         <div class="grid-2">
           <div class="field">
             <label>Target Resolution</label>
@@ -581,6 +592,8 @@
               <option value="keep" selected>Keep Original (4:3)</option>
               <option value="pillarbox_16_9">16:9 Pillarbox (YouTube)</option>
               <option value="stretch_16_9">Stretch to 16:9</option>
+              <option value="vertical_9_16_blur">9:16 Vertical — Blurred BG (Shorts/Reels)</option>
+              <option value="vertical_9_16_crop">9:16 Vertical — Center Crop</option>
             </select>
           </div>
         </div>
@@ -602,6 +615,34 @@
               <option value="high" selected>High (recommended)</option>
               <option value="archival">Archival (maximum)</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Audio & Background Music -->
+        <div class="field" style="padding-top:8px; border-top:1px solid var(--border);">
+          <label>Audio / Background Music</label>
+          <select id="selAudioMode">
+            <option value="keep" selected>Keep Original Audio</option>
+            <option value="mute">Mute (No Audio)</option>
+            <option value="denoise">Remove VTX Hum &amp; Hiss</option>
+            <option value="music">Background Music Track (MP3 / WAV)</option>
+          </select>
+        </div>
+        <div id="musicBox" style="display:none; background:var(--panel-2); padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;">
+          <div class="model-row" style="margin-bottom:8px;">
+            <input type="file" id="musicFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden />
+            <button class="btn-sm" id="btnPickMusic">Choose MP3 / WAV</button>
+            <span id="lblMusicFile" style="font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">No track selected</span>
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:0;">
+              <label>Volume <b id="lblMusicVol">75%</b></label>
+              <input type="range" id="rngMusicVol" min="10" max="150" value="75" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Fade In/Out <b id="lblMusicFade">1.5s</b></label>
+              <input type="range" id="rngMusicFade" min="0" max="50" value="15" />
+            </div>
           </div>
         </div>
 
@@ -663,51 +704,81 @@
 
     <!-- RIGHT COLUMN -->
     <section>
-      <!-- Preview & A/B Compare -->
+      <!-- Main Stage: Source & Trim <-> 5s A/B Comparison -->
       <div class="card">
         <h2>
-          <span>5-Second Before / After Comparison</span>
+          <span>Workspace &amp; 5-Second Before / After Comparison</span>
           <span id="previewMetaTag" style="font-size:12px; color:var(--cyan); text-transform:none;"></span>
         </h2>
 
-        <div class="preview-controls">
-          <div class="slider-wrap">
-            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px;">
-              <span>Start Timestamp for 5s Test Clip</span>
-              <b id="lblStartTime" style="color:var(--text);">0.0 s</b>
+        <div class="stage-tabs">
+          <button class="tab-btn active" id="tabSource">1. Source Player &amp; In/Out Trim</button>
+          <button class="tab-btn" id="tabCompare">2. 5s Before / After Slider</button>
+        </div>
+
+        <!-- TAB 1: Live Source Player & Visual In/Out Trimmer -->
+        <div id="paneSource">
+          <div class="source-stage">
+            <div class="compare-empty" id="sourceEmpty">
+              <div style="font-size:32px; opacity:0.65;">🎬</div>
+              <strong>Load an analog MP4 on the left to scrub &amp; trim</strong>
+              <span style="font-size:12px; max-width:420px;">
+                Scrub straight to the best flight section, cut out startup/crash static with Trim In/Out,
+                or jump to any timestamp for your 5-second AI preview.
+              </span>
             </div>
-            <input type="range" id="rngStartTime" min="0" max="0" step="0.5" value="0" disabled />
+            <video id="vidSource" controls playsinline></video>
           </div>
-          <button class="btn-cyan" id="btnPreview" disabled>Render 5s Preview</button>
-        </div>
-
-        <div class="compare-stage" id="compareStage">
-          <div class="compare-empty" id="compareEmpty">
-            <div style="font-size:32px; opacity:0.65;">⚡</div>
-            <strong>Load an analog MP4 and click “Render 5s Preview”</strong>
-            <span style="font-size:12px; max-width:420px;">
-              Drag the split-screen slider live over the playing clip to inspect RF static removal,
-              Game Styles, and Betaflight OSD clarity before committing to a full render.
-            </span>
-          </div>
-          <video id="vidOriginal" muted loop playsinline></video>
-          <video id="vidUpscaled" loop playsinline></video>
-          <div class="split-tag left" id="tagLeft">ORIGINAL</div>
-          <div class="split-tag right" id="tagRight">UPSCALED</div>
-          <div class="split-line" id="splitLine">
-            <div class="split-handle">⇔</div>
+          <div class="trim-bar" id="trimBar" style="opacity:0.5;">
+            <div class="trim-btns">
+              <button class="btn-sm" id="btnSetTrimIn" disabled>Set Trim In</button>
+              <button class="btn-sm" id="btnSetTrimOut" disabled>Set Trim Out</button>
+              <button class="btn-sm" id="btnResetTrim" disabled>Reset Trim</button>
+              <button class="btn-sm btn-cyan" id="btnSetPreviewHere" disabled>Use as 5s Preview Start</button>
+            </div>
+            <span class="trim-info" id="lblTrimRange">Full clip</span>
           </div>
         </div>
 
-        <div class="player-bar" id="playerBar">
-          <button class="btn-sm" id="btnPlayPause">Pause</button>
-          <button class="btn-sm" id="btnSlowMo" title="Slow motion to inspect flicker and OSD">0.5×</button>
-          <input type="range" id="rngSeek" min="0" max="5" step="0.02" value="0" />
-          <span id="lblPlayback">0.0s / 5.0s</span>
-          <a id="lnkSbs" href="#" target="_blank" style="display:none; color:var(--cyan); font-size:12px; font-weight:600; text-decoration:none;">Split MP4</a>
+        <!-- TAB 2: 5-Second A/B Split-Screen Compare -->
+        <div id="paneCompare" style="display:none;">
+          <div class="preview-controls">
+            <div class="slider-wrap">
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px;">
+                <span>Start Timestamp for 5s Test Clip</span>
+                <b id="lblStartTime" style="color:var(--text);">0.0 s</b>
+              </div>
+              <input type="range" id="rngStartTime" min="0" max="0" step="0.5" value="0" disabled />
+            </div>
+            <button class="btn-cyan" id="btnPreview" disabled>Render 5s Preview</button>
+          </div>
+
+          <div class="compare-stage" id="compareStage">
+            <div class="compare-empty" id="compareEmpty">
+              <div style="font-size:32px; opacity:0.65;">⚡</div>
+              <strong>Click “Render 5s Preview” to compare Before &amp; After</strong>
+              <span style="font-size:12px; max-width:420px;">
+                Drag the split-screen slider live over the playing clip to inspect RF static removal,
+                Game Styles, 9:16 framing, and Betaflight OSD clarity.
+              </span>
+            </div>
+            <video id="vidOriginal" muted loop playsinline></video>
+            <video id="vidUpscaled" loop playsinline></video>
+            <div class="split-tag left" id="tagLeft">ORIGINAL</div>
+            <div class="split-tag right" id="tagRight">UPSCALED</div>
+            <div class="split-line" id="splitLine"><div class="split-handle">⇔</div></div>
+          </div>
+
+          <div class="player-bar" id="playerBar">
+            <button class="btn-sm" id="btnPlayPause">Pause</button>
+            <button class="btn-sm" id="btnSlowMo" title="Slow motion to inspect flicker and OSD">0.5×</button>
+            <input type="range" id="rngSeek" min="0" max="5" step="0.02" value="0" />
+            <span id="lblPlayback">0.0s / 5.0s</span>
+            <a id="lnkSbs" href="#" target="_blank" style="display:none; color:var(--cyan); font-size:12px; font-weight:600; text-decoration:none;">Split MP4</a>
+          </div>
         </div>
 
-        <!-- Progress -->
+        <!-- Live Progress -->
         <div class="progress-box" id="progressBox">
           <div class="progress-top">
             <strong id="progMsg">Processing...</strong>
@@ -720,15 +791,43 @@
           </div>
         </div>
 
-        <!-- Full Render Action -->
+        <!-- Render Actions -->
         <div class="render-bar">
           <div style="font-size:12px; color:var(--muted);" id="renderSummary">
             Ready — select an MP4 file on the left to begin.
           </div>
           <div class="render-actions">
             <button class="btn-danger" id="btnCancel" style="display:none;">Cancel</button>
+            <button class="btn-cyan" id="btnPreviewQuick" disabled>5s Preview</button>
+            <button class="btn-purple" id="btnAddQueue" disabled>+ Add to Queue</button>
             <button class="btn-primary" id="btnUpscale" disabled>Upscale Full Video (MP4)</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Batch Render Queue -->
+      <div class="card">
+        <h2>
+          <span>Batch Render Queue <small id="queueCount" style="color:var(--cyan);"></small></span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-sm" id="btnQueueClear">Clear Done</button>
+            <button class="btn-sm btn-danger" id="btnQueueStop" style="display:none;">Stop Queue</button>
+            <button class="btn-sm btn-purple" id="btnQueueStart" disabled>Start Queue</button>
+          </div>
+        </h2>
+        <div class="progress-box" id="queueProgressBox" style="margin-top:0; margin-bottom:12px;">
+          <div class="progress-top">
+            <strong id="qProgMsg">Processing queue...</strong>
+            <span id="qProgPct" style="font-variant-numeric:tabular-nums;">0%</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="qProgBar"></div></div>
+          <div class="progress-stats">
+            <span id="qProgFrames">Frame 0 / 0</span>
+            <span id="qProgSpeed">0.0 fps • ETA --</span>
+          </div>
+        </div>
+        <div class="list-box" id="queueList">
+          <div style="font-size:12px; color:var(--muted);">Queue is empty — click “+ Add to Queue” or drop multiple MP4 files at once.</div>
         </div>
       </div>
 
@@ -738,7 +837,7 @@
           <span>Rendered Videos (output/)</span>
           <button class="btn-sm" id="btnOpenFolder">Open Folder</button>
         </h2>
-        <div class="output-list" id="outputList">
+        <div class="list-box" id="outputList">
           <div style="font-size:12px; color:var(--muted);">No rendered videos yet.</div>
         </div>
       </div>
@@ -757,8 +856,13 @@
       activePreset: "fpv-balanced",
       fileId: null,
       videoInfo: null,
+      trimStart: null,
+      trimEnd: null,
+      musicPath: null,
+      musicFilename: null,
       activeJobId: null,
       sse: null,
+      queueSse: null,
       splitPct: 50,
       slowMo: false,
     };
@@ -770,16 +874,27 @@
       t.textContent = msg;
       t.style.display = "block";
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => { t.style.display = "none"; }, 3500);
+      t._timer = setTimeout(() => { t.style.display = "none"; }, 3800);
     }
 
     function fmtDuration(sec) {
-      if (!sec || sec < 0) return "0.0s";
+      if (sec == null || sec < 0) return "0.0s";
       if (sec < 60) return `${sec.toFixed(1)}s`;
       const m = Math.floor(sec / 60);
-      const s = (sec % 60).toFixed(0).padStart(2, "0");
-      return `${m}:${s} min`;
+      const s = (sec % 60).toFixed(1).padStart(4, "0");
+      return `${m}:${s}`;
     }
+
+    function switchTab(tab) {
+      const isSource = tab === "source";
+      $("tabSource").classList.toggle("active", isSource);
+      $("tabCompare").classList.toggle("active", !isSource);
+      $("paneSource").style.display = isSource ? "block" : "none";
+      $("paneCompare").style.display = isSource ? "none" : "block";
+      if (!isSource) $("vidSource").pause();
+    }
+    $("tabSource").onclick = () => switchTab("source");
+    $("tabCompare").onclick = () => switchTab("compare");
 
     async function loadStatus() {
       const res = await fetch("/api/status");
@@ -794,8 +909,11 @@
       renderStyleBadges();
       renderPresets();
       renderModels();
-      applyPreset(state.activePreset);
+      if (state.presets[state.activePreset]) {
+        applyPreset(state.activePreset);
+      }
       loadOutputs();
+      loadQueue();
     }
 
     function renderStyleBadges() {
@@ -835,21 +953,52 @@
       const list = $("presetList");
       list.innerHTML = "";
       for (const [id, p] of Object.entries(state.presets)) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "preset-card" + (id === state.activePreset ? " active" : "");
-        btn.dataset.preset = id;
-        btn.innerHTML = `
-          <div class="preset-head">
-            <strong>${p.name}</strong>
-            ${p.recommended ? '<span class="pill">RECOMMENDED</span>' : ''}
-          </div>
+        const div = document.createElement("div");
+        div.className = "preset-card" + (id === state.activePreset ? " active" : "");
+        div.dataset.preset = id;
+        const badgeHtml = p.recommended
+          ? '<span class="pill">RECOMMENDED</span>'
+          : p.custom
+            ? `<div style="display:flex;align-items:center;gap:4px;"><span class="pill custom">CUSTOM</span><button class="preset-del" title="Delete preset" data-del="${id}">×</button></div>`
+            : "";
+        div.innerHTML = `
+          <div class="preset-head"><strong>${p.name}</strong>${badgeHtml}</div>
           <div class="preset-tagline">${p.tagline}</div>
           <div class="preset-desc">${p.description}</div>
         `;
-        btn.onclick = () => applyPreset(id);
-        list.appendChild(btn);
+        div.onclick = (ev) => {
+          if (ev.target.dataset && ev.target.dataset.del) {
+            ev.stopPropagation();
+            deleteCustomPreset(ev.target.dataset.del);
+            return;
+          }
+          applyPreset(id);
+        };
+        list.appendChild(div);
       }
+    }
+
+    async function saveCurrentPreset() {
+      const name = prompt("Name for your custom preset (e.g. Air65 Zelda 120fps):");
+      if (!name || !name.trim()) return;
+      const res = await fetch("/api/presets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), settings: collectSettings() }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+      state.activePreset = data.preset.id;
+      await loadStatus();
+      showToast(`Saved preset: ${data.preset.name}`);
+    }
+
+    async function deleteCustomPreset(presetId) {
+      const res = await fetch(`/api/presets/${encodeURIComponent(presetId)}`, { method: "DELETE" });
+      if (!res.ok) return showToast("Could not delete preset.");
+      if (state.activePreset === presetId) state.activePreset = "fpv-balanced";
+      await loadStatus();
+      showToast("Custom preset deleted.");
     }
 
     function renderModels() {
@@ -880,6 +1029,7 @@
     }
 
     function applyPreset(presetId) {
+      if (!state.presets[presetId]) return;
       state.activePreset = presetId;
       document.querySelectorAll(".preset-card").forEach(el => {
         el.classList.toggle("active", el.dataset.preset === presetId);
@@ -901,20 +1051,41 @@
       $("chkAiDenoise").checked = !!s.ai_denoise;
       $("rngAiSigma").value = s.ai_denoise_sigma || 18;
       $("lblAiSigma").textContent = String(s.ai_denoise_sigma || 18);
-      syncRfControlState();
+      $("selGameStyle").value = s.game_style || "none";
+      $("rngGameIntensity").value = Math.round((s.game_intensity ?? 0.85) * 100);
+      $("lblGameIntensity").textContent = `${Math.round((s.game_intensity ?? 0.85) * 100)}%`;
+      $("selGameHud").value = s.game_hud || "off";
+      $("txtCallsign").value = s.game_hud_callsign || "AIR65";
+      $("chkHudCrosshair").checked = s.game_hud_crosshair !== false;
+      $("chkHudSpeed").checked = s.game_hud_speed !== false;
+      $("chkHudTimer").checked = s.game_hud_timer !== false;
+      $("chkFpsBoost").checked = !!s.fps_boost_2x;
+      $("selAudioMode").value = s.audio_mode || "keep";
+      if (s.music_path) {
+        state.musicPath = s.music_path;
+        $("lblMusicFile").textContent = s.music_path.split(/[\\/]/).pop();
+      }
+      $("rngMusicVol").value = Math.round((s.music_volume ?? 0.75) * 100);
+      $("lblMusicVol").textContent = `${Math.round((s.music_volume ?? 0.75) * 100)}%`;
+      $("rngMusicFade").value = Math.round((s.music_fade ?? 1.5) * 10);
+      $("lblMusicFade").textContent = `${(s.music_fade ?? 1.5).toFixed(1)}s`;
       $("rngSharpen").value = Math.round(s.sharpen * 100);
       $("lblSharpen").textContent = s.sharpen.toFixed(2);
       $("rngGrain").value = s.grain;
       $("lblGrain").textContent = String(s.grain);
       $("chkColorBoost").checked = !!s.color_boost;
+      syncDynamicUI();
       updateModelButton();
       updateRenderSummary();
     }
 
-    function syncRfControlState() {
+    function syncDynamicUI() {
       $("rfGlitchOpts").style.opacity = $("chkRfGlitch").checked ? "1" : "0.4";
       $("aiDenoiseOpts").style.opacity = $("chkAiDenoise").checked ? "1" : "0.4";
       $("gameIntensityWrap").style.opacity = $("selGameStyle").value !== "none" ? "1" : "0.4";
+      const hudOrBodycam = $("selGameHud").value !== "off" || $("selGameStyle").value === "bodycam";
+      $("hudCustomBox").style.opacity = hudOrBodycam ? "1" : "0.45";
+      $("musicBox").style.display = $("selAudioMode").value === "music" ? "block" : "none";
     }
 
     function collectSettings() {
@@ -940,12 +1111,38 @@
         game_style: $("selGameStyle").value,
         game_intensity: Number($("rngGameIntensity").value) / 100.0,
         game_hud: $("selGameHud").value,
+        game_hud_callsign: $("txtCallsign").value.trim() || "AIR65",
+        game_hud_crosshair: $("chkHudCrosshair").checked,
+        game_hud_speed: $("chkHudSpeed").checked,
+        game_hud_timer: $("chkHudTimer").checked,
         fps_boost_2x: $("chkFpsBoost").checked,
+        audio_mode: $("selAudioMode").value,
+        music_path: state.musicPath,
+        music_volume: Number($("rngMusicVol").value) / 100.0,
+        music_fade: Number($("rngMusicFade").value) / 10.0,
         ai_blend: blend,
         sharpen: Number($("rngSharpen").value) / 100.0,
         grain: Number($("rngGrain").value),
         color_boost: $("chkColorBoost").checked,
+        trim_start: state.trimStart,
+        trim_end: state.trimEnd,
       };
+    }
+
+    function updateTrimDisplay() {
+      if (!state.videoInfo) {
+        $("lblTrimRange").textContent = "Full clip";
+        return;
+      }
+      if (state.trimStart == null && state.trimEnd == null) {
+        $("lblTrimRange").textContent = `Full clip (${fmtDuration(state.videoInfo.duration)})`;
+      } else {
+        const s = state.trimStart ?? 0;
+        const e = state.trimEnd ?? state.videoInfo.duration;
+        const dur = Math.max(0, e - s);
+        $("lblTrimRange").textContent = `Trim: ${fmtDuration(s)} → ${fmtDuration(e)} (${fmtDuration(dur)})`;
+      }
+      updateRenderSummary();
     }
 
     function updateRenderSummary() {
@@ -958,7 +1155,9 @@
       const extras = [];
       if (s.game_style !== "none") extras.push(`Game:${s.game_style}`);
       if (s.fps_boost_2x) extras.push("2×FPS");
-      if (s.game_hud !== "off") extras.push(`HUD:${s.game_hud}`);
+      if (s.aspect_mode.startsWith("vertical_")) extras.push("9:16");
+      if (s.trim_start != null || s.trim_end != null) extras.push("Trimmed");
+      if (s.audio_mode === "music") extras.push("Music");
       const extStr = extras.length ? ` • ${extras.join(" + ")}` : "";
       $("renderSummary").textContent =
         `${state.videoInfo.filename} → ${pName}${extStr} • ${s.target_resolution} • ${s.encoder}`;
@@ -967,7 +1166,10 @@
     function setLoadedVideo(data) {
       state.fileId = data.file_id;
       state.videoInfo = data.info;
+      state.trimStart = null;
+      state.trimEnd = null;
       const v = data.info;
+
       const meta = $("videoMeta");
       meta.style.display = "grid";
       meta.innerHTML = `
@@ -975,6 +1177,15 @@
         <div class="meta-item"><small>FPS / Duration</small><strong>${v.fps} fps • ${fmtDuration(v.duration)}</strong></div>
         <div class="meta-item"><small>Signal / Codec</small><strong>${v.is_interlaced ? "Interlaced" : "Progressive"} • ${v.codec}</strong></div>
       `;
+
+      // Load live source player for visual scrubbing & In/Out trimming
+      const srcVid = $("vidSource");
+      srcVid.src = data.video_url + `?t=${Date.now()}`;
+      srcVid.style.display = "block";
+      $("sourceEmpty").style.display = "none";
+      $("trimBar").style.opacity = "1";
+      ["btnSetTrimIn", "btnSetTrimOut", "btnResetTrim", "btnSetPreviewHere"].forEach(id => { $(id).disabled = false; });
+
       const maxStart = Math.max(0, Math.floor((v.duration - 1) * 2) / 2);
       const slider = $("rngStartTime");
       slider.max = String(maxStart);
@@ -984,25 +1195,51 @@
       $("lblStartTime").textContent = `${suggested.toFixed(1)} s`;
 
       $("btnPreview").disabled = false;
+      $("btnPreviewQuick").disabled = false;
+      $("btnAddQueue").disabled = false;
       $("btnUpscale").disabled = false;
-      updateRenderSummary();
+      updateTrimDisplay();
+      switchTab("source");
       showToast(`Loaded video: ${v.filename}`);
     }
 
-    async function uploadFile(file) {
-      if (!file) return;
-      $("dropzone").querySelector("strong").textContent = `Uploading ${file.name}...`;
+    async function uploadSingleFile(file) {
       const fd = new FormData();
       fd.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Upload failed");
+      return data;
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const dzLabel = $("dropzone").querySelector("strong");
       try {
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Upload failed");
-        setLoadedVideo(data);
+        if (files.length === 1) {
+          dzLabel.textContent = `Uploading ${files[0].name}...`;
+          const data = await uploadSingleFile(files[0]);
+          setLoadedVideo(data);
+        } else {
+          // Multi-file drop -> upload all and push straight into Batch Render Queue!
+          for (let i = 0; i < files.length; i++) {
+            dzLabel.textContent = `Uploading & queueing (${i + 1}/${files.length}): ${files[i].name}...`;
+            const data = await uploadSingleFile(files[i]);
+            if (i === 0 && !state.fileId) setLoadedVideo(data);
+            await fetch("/api/queue/add", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ file_id: data.file_id, settings: collectSettings() }),
+            });
+          }
+          await loadQueue();
+          showToast(`Added ${files.length} videos to Batch Queue!`);
+        }
       } catch (err) {
         showToast(`Error: ${err.message}`);
       } finally {
-        $("dropzone").querySelector("strong").textContent = "Drop MP4 here or click to browse";
+        dzLabel.textContent = "Drop 1 MP4 to edit — or drop multiple to Queue";
       }
     }
 
@@ -1023,11 +1260,68 @@
       }
     }
 
+    // Visual Trim buttons
+    $("btnSetTrimIn").onclick = () => {
+      const t = Number($("vidSource").currentTime.toFixed(1));
+      if (state.trimEnd != null && t >= state.trimEnd - 0.5) {
+        return showToast("Trim In must be earlier than Trim Out.");
+      }
+      state.trimStart = t;
+      updateTrimDisplay();
+      showToast(`Trim In set at ${fmtDuration(t)}`);
+    };
+    $("btnSetTrimOut").onclick = () => {
+      const t = Number($("vidSource").currentTime.toFixed(1));
+      if (state.trimStart != null && t <= state.trimStart + 0.5) {
+        return showToast("Trim Out must be later than Trim In.");
+      }
+      state.trimEnd = t;
+      updateTrimDisplay();
+      showToast(`Trim Out set at ${fmtDuration(t)}`);
+    };
+    $("btnResetTrim").onclick = () => {
+      state.trimStart = null;
+      state.trimEnd = null;
+      updateTrimDisplay();
+      showToast("Trim reset to full clip.");
+    };
+    $("btnSetPreviewHere").onclick = () => {
+      const t = Math.min(Number($("rngStartTime").max || 0), Math.floor($("vidSource").currentTime * 2) / 2);
+      $("rngStartTime").value = String(t);
+      $("lblStartTime").textContent = `${t.toFixed(1)} s`;
+      switchTab("compare");
+      showToast(`5s preview start set to ${t.toFixed(1)}s`);
+    };
+
+    // Background Music upload
+    $("btnPickMusic").onclick = () => $("musicFileInput").click();
+    $("musicFileInput").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      $("lblMusicFile").textContent = `Uploading ${f.name}...`;
+      const fd = new FormData();
+      fd.append("file", f);
+      try {
+        const res = await fetch("/api/upload-music", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        state.musicPath = data.path;
+        state.musicFilename = data.filename;
+        $("lblMusicFile").textContent = `♪ ${data.filename}`;
+        showToast(`Loaded music track: ${data.filename}`);
+        updateRenderSummary();
+      } catch (err) {
+        $("lblMusicFile").textContent = "Upload failed";
+        showToast(`Error: ${err.message}`);
+      }
+    };
+
     function setBusy(busy) {
       $("btnPreview").disabled = busy || !state.fileId;
+      $("btnPreviewQuick").disabled = busy || !state.fileId;
       $("btnUpscale").disabled = busy || !state.fileId;
       $("btnCancel").style.display = busy ? "inline-block" : "none";
-      $("progressBox").style.display = busy ? "block" : $("progressBox").style.display;
+      if (busy) $("progressBox").style.display = "block";
     }
 
     function watchJob(jobId, onDone) {
@@ -1071,6 +1365,7 @@
     }
 
     async function runPreview() {
+      switchTab("compare");
       const body = {
         file_id: state.fileId,
         start_seconds: Number($("rngStartTime").value),
@@ -1094,10 +1389,7 @@
     }
 
     async function runFullUpscale() {
-      const body = {
-        file_id: state.fileId,
-        settings: collectSettings(),
-      };
+      const body = { file_id: state.fileId, settings: collectSettings() };
       const res = await fetch("/api/upscale", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1112,6 +1404,172 @@
       });
     }
 
+    // --- Batch Render Queue ---
+    async function loadQueue() {
+      const res = await fetch("/api/queue");
+      const snap = await res.json();
+      renderQueue(snap);
+      if (snap.running) watchQueueEvents();
+    }
+
+    function updateQueueProgressUI(snap) {
+      const items = snap.items || [];
+      const runningIdx = items.findIndex(x => x.status === "running");
+      const active = runningIdx >= 0 ? items[runningIdx] : null;
+      const doneCount = items.filter(x => x.status === "done").length;
+
+      if (snap.running && active) {
+        const label = `[Queue ${runningIdx + 1}/${items.length}] ${active.filename} — ${active.message || "Processing..."}`;
+        const pct = Number(active.percent || 0);
+        const framesTxt = active.total_frames ? `Frame ${active.frame || 0} / ${active.total_frames}` : "Initializing...";
+        const etaTxt = active.eta_seconds != null ? `ETA ${fmtDuration(active.eta_seconds)}` : "ETA --";
+        const speedTxt = active.fps > 0 ? `${active.fps.toFixed(1)} fps • ${etaTxt}` : etaTxt;
+
+        // Update dedicated Queue Progress Bar
+        $("queueProgressBox").style.display = "block";
+        $("qProgMsg").textContent = label;
+        $("qProgPct").textContent = `${pct.toFixed(1)}%`;
+        $("qProgBar").style.width = `${pct}%`;
+        $("qProgFrames").textContent = framesTxt;
+        $("qProgSpeed").textContent = speedTxt;
+
+        // Mirror into the main progress bar too if no single job is running
+        if (!state.activeJobId) {
+          $("progressBox").style.display = "block";
+          $("progMsg").textContent = label;
+          $("progPct").textContent = `${pct.toFixed(1)}%`;
+          $("progBar").style.width = `${pct}%`;
+          $("progFrames").textContent = framesTxt;
+          $("progSpeed").textContent = speedTxt;
+        }
+      } else if (snap.running) {
+        $("queueProgressBox").style.display = "block";
+        $("qProgMsg").textContent = `Starting Batch Queue (${doneCount}/${items.length} done)...`;
+        $("qProgPct").textContent = "0%";
+        $("qProgBar").style.width = "0%";
+      } else {
+        if (items.length > 0 && doneCount > 0 && items.every(x => x.status !== "queued")) {
+          $("queueProgressBox").style.display = "block";
+          $("qProgMsg").textContent = `Batch Queue finished (${doneCount}/${items.length} completed)`;
+          $("qProgPct").textContent = "100%";
+          $("qProgBar").style.width = "100%";
+          $("qProgFrames").textContent = `${doneCount} video(s) rendered`;
+          $("qProgSpeed").textContent = "Done";
+        } else {
+          $("queueProgressBox").style.display = "none";
+        }
+      }
+    }
+
+    function renderQueue(snap) {
+      const list = $("queueList");
+      const items = snap.items || [];
+      const pending = items.filter(x => x.status === "queued").length;
+      $("queueCount").textContent = items.length ? `(${items.length})` : "";
+      $("btnQueueStart").disabled = snap.running || pending === 0;
+      $("btnQueueStop").style.display = snap.running ? "inline-block" : "none";
+
+      updateQueueProgressUI(snap);
+
+      if (!items.length) {
+        list.innerHTML = `<div style="font-size:12px; color:var(--muted);">Queue is empty — click “+ Add to Queue” or drop multiple MP4 files at once.</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map(it => {
+        const meta = [it.preset, it.resolution, it.encoder];
+        if (it.game_style && it.game_style !== "none") meta.push(`Game:${it.game_style}`);
+        if (it.fps_boost_2x) meta.push("2×FPS");
+        if (it.trim) meta.push(`Trim ${it.trim}`);
+        const statusTxt = it.status === "running"
+          ? `${it.percent.toFixed(1)}%${it.fps > 0 ? ` • ${it.fps.toFixed(1)} fps` : ""}`
+          : it.status.toUpperCase();
+        const miniBar = it.status === "running"
+          ? `<div class="bar-bg" style="height:6px; margin-top:6px;"><div class="bar-fill" style="width:${it.percent}%"></div></div>`
+          : "";
+        const rightHtml = it.status === "done" && it.download_url
+          ? `<a href="${it.download_url}" download>Download</a>`
+          : it.status !== "running"
+            ? `<button class="btn-sm" onclick="removeQueueItem('${it.id}')">×</button>`
+            : "";
+        return `
+          <div class="list-item">
+            <div style="min-width:0; flex:1;">
+              <strong>${it.filename}</strong>
+              <small>${meta.join(" • ")}${it.error ? ` — ${it.error}` : ""}</small>
+              ${miniBar}
+            </div>
+            <span class="q-pill q-${it.status}">${statusTxt}</span>
+            ${rightHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.removeQueueItem = async (id) => {
+      const res = await fetch(`/api/queue/${id}`, { method: "DELETE" });
+      if (res.ok) renderQueue((await res.json()).queue);
+    };
+
+    $("btnAddQueue").onclick = async () => {
+      if (!state.fileId) return;
+      const res = await fetch("/api/queue/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_id: state.fileId, settings: collectSettings() }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+      renderQueue(data.queue);
+      showToast(`Added to Queue: ${data.item.filename}`);
+    };
+
+    $("btnQueueStart").onclick = async () => {
+      const res = await fetch("/api/queue/start", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) return showToast(`Error: ${data.detail}`);
+      renderQueue(data.queue);
+      watchQueueEvents();
+      showToast("Batch Queue started!");
+    };
+
+    $("btnQueueStop").onclick = async () => {
+      await fetch("/api/queue/cancel", { method: "POST" });
+      showToast("Stopping Batch Queue...");
+    };
+
+    $("btnQueueClear").onclick = async () => {
+      const res = await fetch("/api/queue/clear", { method: "POST" });
+      if (res.ok) renderQueue((await res.json()).queue);
+    };
+
+    function watchQueueEvents() {
+      if (state.queueSse) state.queueSse.close();
+      const es = new EventSource("/api/queue/events");
+      state.queueSse = es;
+      let prevDone = 0;
+      es.onmessage = (ev) => {
+        const snap = JSON.parse(ev.data);
+        renderQueue(snap);
+        const nowDone = (snap.items || []).filter(x => x.status === "done").length;
+        if (nowDone > prevDone) {
+          prevDone = nowDone;
+          loadOutputs();
+        }
+        if (!snap.running) {
+          es.close();
+          state.queueSse = null;
+          loadOutputs();
+          showToast("Batch Queue finished!");
+        }
+      };
+      es.onerror = () => {
+        es.close();
+        state.queueSse = null;
+        setTimeout(loadQueue, 1500);
+      };
+    }
+
     async function downloadSelectedModel() {
       const modelId = $("selModel").value;
       const res = await fetch(`/api/models/${encodeURIComponent(modelId)}/download`, { method: "POST" });
@@ -1123,7 +1581,7 @@
       });
     }
 
-    // --- Interactive Synchronized A/B Video Player ---
+    // --- Synchronized A/B Video Player ---
     function setSplit(pct) {
       state.splitPct = Math.max(0, Math.min(100, pct));
       $("vidUpscaled").style.clipPath = `inset(0 0 0 ${state.splitPct}%)`;
@@ -1182,9 +1640,7 @@
     $("vidUpscaled").addEventListener("timeupdate", () => {
       const vUp = $("vidUpscaled");
       const vOrig = $("vidOriginal");
-      if (Math.abs(vOrig.currentTime - vUp.currentTime) > 0.06) {
-        vOrig.currentTime = vUp.currentTime;
-      }
+      if (Math.abs(vOrig.currentTime - vUp.currentTime) > 0.06) vOrig.currentTime = vUp.currentTime;
       $("rngSeek").value = String(vUp.currentTime);
       $("lblPlayback").textContent = `${vUp.currentTime.toFixed(1)}s / ${(vUp.duration || 5).toFixed(1)}s`;
     });
@@ -1224,8 +1680,7 @@
     function updateSplitFromEvent(ev) {
       const rect = stage.getBoundingClientRect();
       const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-      const pct = ((clientX - rect.left) / rect.width) * 100;
-      setSplit(pct);
+      setSplit(((clientX - rect.left) / rect.width) * 100);
     }
     stage.addEventListener("pointerdown", (ev) => {
       if ($("splitLine").style.display === "none") return;
@@ -1245,11 +1700,8 @@
         return;
       }
       list.innerHTML = files.map(f => `
-        <div class="output-item">
-          <div>
-            <strong>${f.filename}</strong>
-            <small>${f.size_mb} MB</small>
-          </div>
+        <div class="list-item">
+          <div><strong>${f.filename}</strong><small>${f.size_mb} MB</small></div>
           <a href="${f.download_url}" download>Download MP4</a>
         </div>
       `).join("");
@@ -1258,24 +1710,24 @@
     // Event bindings
     const dz = $("dropzone");
     dz.onclick = () => $("fileInput").click();
-    $("fileInput").onchange = (e) => uploadFile(e.target.files[0]);
+    $("fileInput").onchange = (e) => handleFiles(e.target.files);
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
     dz.ondragleave = () => dz.classList.remove("dragover");
     dz.ondrop = (e) => {
       e.preventDefault();
       dz.classList.remove("dragover");
-      if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
     };
 
     $("btnLoadLocal").onclick = loadLocalPath;
     $("localPathInput").onkeydown = (e) => { if (e.key === "Enter") loadLocalPath(); };
+    $("btnSavePreset").onclick = saveCurrentPreset;
     $("btnPreview").onclick = runPreview;
+    $("btnPreviewQuick").onclick = runPreview;
     $("btnUpscale").onclick = runFullUpscale;
     $("btnDownloadModel").onclick = downloadSelectedModel;
     $("btnCancel").onclick = async () => {
-      if (state.activeJobId) {
-        await fetch(`/api/jobs/${state.activeJobId}/cancel`, { method: "POST" });
-      }
+      if (state.activeJobId) await fetch(`/api/jobs/${state.activeJobId}/cancel`, { method: "POST" });
     };
     $("btnOpenFolder").onclick = async () => {
       const res = await fetch("/api/open-output-folder", { method: "POST" });
@@ -1283,24 +1735,19 @@
       showToast(`Output folder: ${data.path}`);
     };
 
-    $("rngStartTime").oninput = () => {
-      $("lblStartTime").textContent = `${Number($("rngStartTime").value).toFixed(1)} s`;
-    };
-    $("rngBlend").oninput = () => {
-      $("lblBlend").textContent = `${$("rngBlend").value}%`;
-      updateRenderSummary();
-    };
-    $("rngSharpen").oninput = () => {
-      $("lblSharpen").textContent = (Number($("rngSharpen").value) / 100).toFixed(2);
-    };
+    $("rngStartTime").oninput = () => { $("lblStartTime").textContent = `${Number($("rngStartTime").value).toFixed(1)} s`; };
+    $("rngBlend").oninput = () => { $("lblBlend").textContent = `${$("rngBlend").value}%`; updateRenderSummary(); };
+    $("rngSharpen").oninput = () => { $("lblSharpen").textContent = (Number($("rngSharpen").value) / 100).toFixed(2); };
     $("rngGrain").oninput = () => { $("lblGrain").textContent = $("rngGrain").value; };
     $("rngMaxDropout").oninput = () => { $("lblMaxDropout").textContent = $("rngMaxDropout").value; };
     $("rngAiSigma").oninput = () => { $("lblAiSigma").textContent = $("rngAiSigma").value; };
-    $("chkRfGlitch").onchange = () => { syncRfControlState(); updateRenderSummary(); };
-    $("chkAiDenoise").onchange = () => { syncRfControlState(); updateRenderSummary(); };
     $("rngGameIntensity").oninput = () => { $("lblGameIntensity").textContent = `${$("rngGameIntensity").value}%`; };
-    $("selGameStyle").onchange = () => { syncRfControlState(); updateRenderSummary(); };
-    $("selGameHud").onchange = updateRenderSummary;
+    $("rngMusicVol").oninput = () => { $("lblMusicVol").textContent = `${$("rngMusicVol").value}%`; };
+    $("rngMusicFade").oninput = () => { $("lblMusicFade").textContent = `${(Number($("rngMusicFade").value) / 10).toFixed(1)}s`; };
+
+    ["chkRfGlitch", "chkAiDenoise", "selGameStyle", "selGameHud", "selAudioMode"].forEach(id => {
+      $(id).onchange = () => { syncDynamicUI(); updateRenderSummary(); };
+    });
     $("chkFpsBoost").onchange = updateRenderSummary;
     $("selModel").onchange = () => { updateModelButton(); updateRenderSummary(); };
     ["selResolution", "selAspect", "selEncoder", "selQuality"].forEach(id => {

@@ -51,21 +51,25 @@ All three demos below were rendered directly from a **640×480 analog BetaFPV Ai
 * **Stage 1 — Glitch & Tear-Bar Repair (`RIFE 4.9` ONNX on DirectML):** Automatically detects 1–4 frame static flashes / dropouts and localized horizontal multipath tear bars using temporal row-wise frequency analysis (ignoring normal camera movement and static OSD text). Replaces full dropouts via RIFE AI interpolation and seamlessly patches only the glitched horizontal bands.
 * **Stage 2 — 5-Frame Temporal AI Denoiser (`FastDVDnet` ONNX on DirectML):** Uses a 5-frame sliding window (`t-2` to `t+2`) with adjustable noise `sigma` (`5–50`) to strip persistent analog snow and chroma banding *before* upscaling — drastically reducing AI temporal flicker.
 
-### 3. Game-Style Engine, 2× FPS Boost & Motion-Reactive HUDs
+### 3. Game-Style Engine, 2× FPS Boost & Customizable Motion-Reactive HUDs
 Turn any whoop flight into a playable-looking video game clip:
-* **5 Visual Game Styles:**
+* **7 Visual Game Styles:**
   * `borderlands` — Flicker-free cel-shading + multi-scale dark comic ink outlines
   * `anime_shinkai` — Official `AnimeGANv3 Shinkai` (vivid cel-shaded anime game lighting)
   * `anime_hayao` — Official `AnimeGANv3 Hayao` (painterly Zelda / Studio Ghibli world)
+  * `bodycam` — Tactical *Bodycam / Unrecord* look (fisheye barrel warp, cool grade, highlight clipping/bloom, vignette & blinking `REC ●` timestamp)
+  * `cyberpunk` — Synthwave neon look (glowing cyan/magenta neon edges, deep violet-teal shadows & bloom)
   * `ps2_arcade` — Highlight bloom, edge chromatic aberration, arcade grading & fine scanlines
   * `pixel_retro` — Bayer 4×4 ordered dithering + crisp nearest-neighbor 16-bit / PS1 pixel art
 * **2× FPS Interpolation (`RIFE 4.9`):** Smoothly doubles frame rate (`30 → 60 fps` or `60 → 120 fps`) on the GPU.
-* **3 Motion-Reactive Game HUDs:** `arcade` (live boost/speed gauge reacting to actual flight speed + stopwatch), `scifi` (holographic drone reticle & velocity ticks), and `retro` (`1UP`, live `SCORE`, `STAGE 01`).
+* **Customizable Motion-Reactive Game HUDs:** `arcade`, `scifi`, and `retro` HUDs with custom **Pilot Callsign** and individual toggles (`Crosshair`, `Speed / Score`, `Timer / REC`) so nothing clashes with your Betaflight OSD.
 
-### 4. Interactive Web GUI + Full CLI + Zero-Temp Streaming
-* **Interactive 5-Second A/B Preview:** Pick any timestamp, render a 5-second test clip, and drag a live synchronized split-screen slider (with `0.5×` slow-motion toggle) before committing to a full video render.
-* **Zero-Temp-PNG Pipe:** Frames stream directly from FFmpeg → DirectML GPU → FFmpeg in memory — never filling your SSD with thousands of temporary image files.
-* **Hardware Video Export (AMD AMF VCN 4):** Native `hevc_amf` (H.265), `av1_amf` (AV1), and `h264_amf` encoding with automatic fallback to `libx265`/`libx264`.
+### 4. Interactive Web GUI, Batch Queue, 9:16 Vertical & Audio Tools
+* **Live Source Player & Visual In/Out Trimming:** Scrub your original DVR clip directly in the browser, cut off startup/crash static with **Set Trim In / Out**, or jump straight to any timestamp for your **5-second Before/After split-screen preview**.
+* **Batch Render Queue & Custom Presets:** Drop multiple MP4s at once (or queue clips with different settings) for unattended overnight rendering, and save your favorite combinations as reusable custom presets (`user_presets.json`).
+* **Social-Media 9:16 Vertical Export:** Export crisp 1080×1920 / 1440×2560 Shorts, Reels & TikToks with either a **Gaussian-blurred background** (`vertical_9_16_blur`) or centered full-bleed crop (`vertical_9_16_crop`).
+* **Audio Cleanup & Background Music:** Keep original audio, mute, strip VTX hum/hiss (`denoise`), or mux an **MP3/WAV background music track** with volume control and automatic fade-in/fade-out.
+* **Zero-Temp-PNG Pipe & AMD AMF Hardware Export:** Frames stream directly from FFmpeg → DirectML GPU → FFmpeg (`hevc_amf`, `av1_amf`, `h264_amf`, with automatic CPU fallback).
 
 ---
 

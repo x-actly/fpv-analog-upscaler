@@ -14,11 +14,13 @@ MODELS_DIR = ROOT_DIR / "models"
 OUTPUT_DIR = ROOT_DIR / "output"
 PREVIEWS_DIR = ROOT_DIR / "previews"
 UPLOADS_DIR = ROOT_DIR / "uploads"
+MUSIC_DIR = ROOT_DIR / "music"
+USER_PRESETS_PATH = ROOT_DIR / "user_presets.json"
 
 
 def ensure_dirs() -> None:
     """Create runtime working directories if they do not exist."""
-    for d in (MODELS_DIR, OUTPUT_DIR, PREVIEWS_DIR, UPLOADS_DIR):
+    for d in (MODELS_DIR, OUTPUT_DIR, PREVIEWS_DIR, UPLOADS_DIR, MUSIC_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 

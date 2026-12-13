@@ -1,4 +1,4 @@
-"""FastAPI backend for Analog FPV Upscaler Web GUI."""
+"""FastAPI backend for FPV Analog Upscaler Web GUI (v0.3.0: Queue, User Presets, Audio/Music, Trim, Game Styles)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import asyncio
 import json
 import os
 import re
-import shutil
 import threading
 import time
 import uuid
@@ -19,17 +18,23 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from ..config import OUTPUT_DIR, PREVIEWS_DIR, UPLOADS_DIR, detect_hardware, ensure_dirs
+from ..config import MUSIC_DIR, OUTPUT_DIR, PREVIEWS_DIR, UPLOADS_DIR, detect_hardware, ensure_dirs
 from ..models import download_model, list_models
 from ..pipeline import ProgressUpdate, render_preview, upscale_video
-from ..presets import PRESETS, UpscaleSettings
+from ..presets import (
+    PRESETS,
+    UpscaleSettings,
+    delete_user_preset,
+    load_user_presets,
+    save_user_preset,
+)
 from ..probe import VideoInfo, probe_video
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 ensure_dirs()
 
-app = FastAPI(title="FPV Analog Upscaler (DirectML + AMD AMF)", version="0.2.0")
+app = FastAPI(title="FPV Analog Upscaler (DirectML + AMD AMF)", version="0.3.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -67,9 +72,61 @@ class JobState:
         }
 
 
+@dataclass
+class QueueItem:
+    id: str
+    filename: str
+    source_path: Path
+    settings: UpscaleSettings
+    status: str = "queued"  # "queued" | "running" | "done" | "error" | "cancelled"
+    percent: float = 0.0
+    frame: int = 0
+    total_frames: int = 0
+    fps: float = 0.0
+    eta_seconds: Optional[float] = None
+    message: str = "Queued"
+    output_filename: Optional[str] = None
+    download_url: Optional[str] = None
+    error: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        trim_txt = ""
+        if self.settings.trim_start is not None or self.settings.trim_end is not None:
+            s = f"{self.settings.trim_start or 0:.1f}s"
+            e = f"{self.settings.trim_end:.1f}s" if self.settings.trim_end is not None else "end"
+            trim_txt = f"{s}→{e}"
+        return {
+            "id": self.id,
+            "filename": self.filename,
+            "preset": self.settings.preset,
+            "resolution": self.settings.target_resolution,
+            "aspect_mode": self.settings.aspect_mode,
+            "encoder": self.settings.encoder,
+            "game_style": self.settings.game_style,
+            "fps_boost_2x": self.settings.fps_boost_2x,
+            "trim": trim_txt,
+            "status": self.status,
+            "percent": self.percent,
+            "frame": self.frame,
+            "total_frames": self.total_frames,
+            "fps": self.fps,
+            "eta_seconds": self.eta_seconds,
+            "message": self.message,
+            "output_filename": self.output_filename,
+            "download_url": self.download_url,
+            "error": self.error,
+        }
+
+
 _JOBS: Dict[str, JobState] = {}
 _JOBS_LOCK = threading.Lock()
 _SOURCE_FILES: Dict[str, Path] = {}
+_MUSIC_FILES: Dict[str, Path] = {}
+
+_QUEUE: List[QueueItem] = []
+_QUEUE_LOCK = threading.RLock()
+_QUEUE_RUNNING = False
+_QUEUE_CANCEL = threading.Event()
 
 
 def _sanitize_name(name: str) -> str:
@@ -93,7 +150,38 @@ def _resolve_source(file_id: Optional[str], local_path: Optional[str]) -> Path:
         p = Path(local_path.strip().strip('"')).resolve()
         if p.exists() and p.is_file():
             return p
-    raise HTTPException(status_code=404, detail="Source video not found. Please re-upload or check the local file path.")
+    raise HTTPException(
+        status_code=404,
+        detail="Source video not found. Please re-upload or check the local file path.",
+    )
+
+
+def _resolve_settings_music(settings: UpscaleSettings) -> UpscaleSettings:
+    """Resolve music_path if the frontend passed a music_id or local path."""
+    if settings.audio_mode != "music" or not settings.music_path:
+        return settings
+    raw = settings.music_path.strip().strip('"')
+    if raw in _MUSIC_FILES and _MUSIC_FILES[raw].exists():
+        return settings.model_copy(update={"music_path": str(_MUSIC_FILES[raw])})
+    p = Path(raw)
+    if p.exists():
+        return settings.model_copy(update={"music_path": str(p.resolve())})
+    return settings
+
+
+def _make_output_name(src_path: Path, settings: UpscaleSettings, override: Optional[str] = None) -> str:
+    base_stem = re.sub(r"^[0-9a-f]{8}_", "", src_path.stem)
+    if override:
+        out_name = _sanitize_name(override)
+        if not out_name.lower().endswith(".mp4"):
+            out_name += ".mp4"
+        return out_name
+    ts = time.strftime("%H%M%S")
+    style_tag = f"_{settings.game_style}" if settings.game_style != "none" else ""
+    fps_tag = "_2xfps" if settings.fps_boost_2x else ""
+    vert_tag = "_9x16" if settings.aspect_mode.startswith("vertical_") else ""
+    preset_tag = re.sub(r"[^a-zA-Z0-9_-]+", "", settings.preset)
+    return f"{base_stem}_{preset_tag}{style_tag}{fps_tag}{vert_tag}_{settings.target_resolution}_{ts}.mp4"
 
 
 class LocalProbeRequest(BaseModel):
@@ -116,6 +204,18 @@ class UpscaleRequest(BaseModel):
     settings: UpscaleSettings
 
 
+class SavePresetRequest(BaseModel):
+    name: str
+    description: str = ""
+    settings: UpscaleSettings
+
+
+class QueueAddRequest(BaseModel):
+    file_id: Optional[str] = None
+    local_path: Optional[str] = None
+    settings: UpscaleSettings
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
     html_path = STATIC_DIR / "index.html"
@@ -125,21 +225,40 @@ async def index() -> HTMLResponse:
 @app.get("/api/status")
 async def api_status() -> Dict[str, Any]:
     hw = detect_hardware(verify_amf=True)
+    all_presets: Dict[str, Any] = {k: v.model_dump() for k, v in PRESETS.items()}
+    for up in load_user_presets():
+        all_presets[up.id] = up.model_dump()
     return {
         "hardware": hw.to_dict(),
-        "presets": {k: v.model_dump() for k, v in PRESETS.items()},
+        "presets": all_presets,
         "models": [m.to_dict() for m in list_models(category="upscaler")],
         "rf_models": [
             m.to_dict()
             for m in list_models()
             if m.category in ("interpolator", "denoiser")
         ],
-        "style_models": [
-            m.to_dict()
-            for m in list_models(category="style")
-        ],
+        "style_models": [m.to_dict() for m in list_models(category="style")],
         "output_dir": str(OUTPUT_DIR),
     }
+
+
+@app.post("/api/presets")
+async def api_save_preset(req: SavePresetRequest) -> Dict[str, Any]:
+    try:
+        saved = save_user_preset(req.name, req.settings, description=req.description)
+        return {"ok": True, "preset": saved.model_dump()}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/presets/{preset_id}")
+async def api_delete_preset(preset_id: str) -> Dict[str, Any]:
+    if preset_id in PRESETS:
+        raise HTTPException(status_code=400, detail="Built-in presets cannot be deleted.")
+    deleted = delete_user_preset(preset_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Custom preset not found.")
+    return {"ok": True, "deleted": preset_id}
 
 
 @app.post("/api/upload")
@@ -162,6 +281,30 @@ async def api_upload(file: UploadFile = File(...)) -> Dict[str, Any]:
         "file_id": file_id,
         "info": info.model_dump(),
         "video_url": f"/api/source/{file_id}",
+    }
+
+
+@app.post("/api/upload-music")
+async def api_upload_music(file: UploadFile = File(...)) -> Dict[str, Any]:
+    ensure_dirs()
+    safe_name = _sanitize_name(file.filename or "track.mp3")
+    unique_name = f"{uuid.uuid4().hex[:8]}_{safe_name}"
+    dest = MUSIC_DIR / unique_name
+
+    try:
+        with dest.open("wb") as f:
+            while chunk := await file.read(1024 * 512):
+                f.write(chunk)
+        music_id = uuid.uuid4().hex[:10]
+        _MUSIC_FILES[music_id] = dest.resolve()
+    except Exception as exc:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"Could not save audio track: {exc}") from exc
+
+    return {
+        "music_id": music_id,
+        "filename": file.filename or safe_name,
+        "path": str(dest.resolve()),
     }
 
 
@@ -224,6 +367,7 @@ async def api_download_model(model_id: str) -> Dict[str, Any]:
 @app.post("/api/preview")
 async def api_preview(req: PreviewRequest) -> Dict[str, Any]:
     src_path = _resolve_source(req.file_id, req.local_path)
+    resolved_settings = _resolve_settings_music(req.settings)
     job_id = uuid.uuid4().hex[:12]
     job = JobState(id=job_id, kind="preview", status="running", message="Starting 5-second preview...")
     with _JOBS_LOCK:
@@ -245,7 +389,7 @@ async def api_preview(req: PreviewRequest) -> Dict[str, Any]:
             res = render_preview(
                 input_path=src_path,
                 preview_dir=preview_dir,
-                settings=req.settings,
+                settings=resolved_settings,
                 start_seconds=req.start_seconds,
                 duration_seconds=req.duration_seconds,
                 make_side_by_side=req.make_side_by_side,
@@ -291,19 +435,10 @@ async def api_preview(req: PreviewRequest) -> Dict[str, Any]:
 @app.post("/api/upscale")
 async def api_upscale(req: UpscaleRequest) -> Dict[str, Any]:
     src_path = _resolve_source(req.file_id, req.local_path)
+    resolved_settings = _resolve_settings_music(req.settings)
     ensure_dirs()
 
-    base_stem = re.sub(r"^[0-9a-f]{8}_", "", src_path.stem)
-    if req.output_filename:
-        out_name = _sanitize_name(req.output_filename)
-        if not out_name.lower().endswith(".mp4"):
-            out_name += ".mp4"
-    else:
-        ts = time.strftime("%H%M%S")
-        style_tag = f"_{req.settings.game_style}" if req.settings.game_style != "none" else ""
-        fps_tag = "_2xfps" if req.settings.fps_boost_2x else ""
-        out_name = f"{base_stem}_{req.settings.preset}{style_tag}{fps_tag}_{req.settings.target_resolution}_{ts}.mp4"
-
+    out_name = _make_output_name(src_path, resolved_settings, override=req.output_filename)
     out_path = OUTPUT_DIR / out_name
     job_id = uuid.uuid4().hex[:12]
     job = JobState(id=job_id, kind="upscale", status="running", message="Starting full render...")
@@ -321,7 +456,7 @@ async def api_upscale(req: UpscaleRequest) -> Dict[str, Any]:
                 job.eta_seconds = upd.eta_seconds
                 job.message = upd.message
 
-            clean_settings = req.settings.model_copy(update={"preview_start": None, "preview_duration": None})
+            clean_settings = resolved_settings.model_copy(update={"preview_start": None, "preview_duration": None})
             res = upscale_video(
                 input_path=src_path,
                 output_path=out_path,
@@ -366,6 +501,156 @@ async def api_upscale(req: UpscaleRequest) -> Dict[str, Any]:
 
     threading.Thread(target=worker, daemon=True).start()
     return {"job_id": job_id}
+
+
+# =============================================================================
+# Batch Render Queue Endpoints
+# =============================================================================
+def _queue_snapshot() -> Dict[str, Any]:
+    with _QUEUE_LOCK:
+        return {
+            "running": _QUEUE_RUNNING,
+            "items": [item.to_dict() for item in _QUEUE],
+        }
+
+
+@app.get("/api/queue")
+async def api_queue_list() -> Dict[str, Any]:
+    return _queue_snapshot()
+
+
+@app.post("/api/queue/add")
+async def api_queue_add(req: QueueAddRequest) -> Dict[str, Any]:
+    src_path = _resolve_source(req.file_id, req.local_path)
+    clean_settings = _resolve_settings_music(req.settings).model_copy(
+        update={"preview_start": None, "preview_duration": None}
+    )
+    display_name = re.sub(r"^[0-9a-f]{8}_", "", src_path.name)
+    item = QueueItem(
+        id=uuid.uuid4().hex[:10],
+        filename=display_name,
+        source_path=src_path,
+        settings=clean_settings,
+    )
+    with _QUEUE_LOCK:
+        _QUEUE.append(item)
+    return {"ok": True, "item": item.to_dict(), "queue": _queue_snapshot()}
+
+
+@app.delete("/api/queue/{item_id}")
+async def api_queue_remove(item_id: str) -> Dict[str, Any]:
+    removed = False
+    with _QUEUE_LOCK:
+        for idx, it in enumerate(_QUEUE):
+            if it.id == item_id:
+                if it.status == "running":
+                    raise HTTPException(status_code=400, detail="Cannot remove a currently running item. Stop the queue first.")
+                _QUEUE.pop(idx)
+                removed = True
+                break
+    if not removed:
+        raise HTTPException(status_code=404, detail="Queue item not found.")
+    return {"ok": True, "queue": _queue_snapshot()}
+
+
+@app.post("/api/queue/clear")
+async def api_queue_clear() -> Dict[str, Any]:
+    with _QUEUE_LOCK:
+        _QUEUE[:] = [it for it in _QUEUE if it.status in ("queued", "running")]
+    return {"ok": True, "queue": _queue_snapshot()}
+
+
+@app.post("/api/queue/cancel")
+async def api_queue_cancel() -> Dict[str, Any]:
+    _QUEUE_CANCEL.set()
+    return {"ok": True}
+
+
+@app.post("/api/queue/start")
+async def api_queue_start() -> Dict[str, Any]:
+    global _QUEUE_RUNNING
+    with _QUEUE_LOCK:
+        if _QUEUE_RUNNING:
+            return {"ok": True, "already_running": True, "queue": _queue_snapshot()}
+        pending = [it for it in _QUEUE if it.status == "queued"]
+        if not pending:
+            raise HTTPException(status_code=400, detail="No queued items to process.")
+        _QUEUE_RUNNING = True
+        _QUEUE_CANCEL.clear()
+
+    def queue_worker() -> None:
+        global _QUEUE_RUNNING
+        try:
+            while True:
+                if _QUEUE_CANCEL.is_set():
+                    break
+                next_item: Optional[QueueItem] = None
+                with _QUEUE_LOCK:
+                    for it in _QUEUE:
+                        if it.status == "queued":
+                            next_item = it
+                            it.status = "running"
+                            it.message = "Starting..."
+                            break
+                if next_item is None:
+                    break
+
+                out_name = _make_output_name(next_item.source_path, next_item.settings)
+                out_path = OUTPUT_DIR / out_name
+
+                def cb(upd: ProgressUpdate, target: QueueItem = next_item) -> None:
+                    target.percent = upd.percent
+                    target.frame = upd.frame
+                    target.total_frames = upd.total_frames
+                    target.fps = upd.fps
+                    target.eta_seconds = upd.eta_seconds
+                    target.message = upd.message
+
+                try:
+                    res = upscale_video(
+                        input_path=next_item.source_path,
+                        output_path=out_path,
+                        settings=next_item.settings,
+                        progress_cb=cb,
+                        cancel_event=_QUEUE_CANCEL,
+                    )
+                    next_item.status = "done"
+                    next_item.percent = 100.0
+                    next_item.output_filename = res.output_path.name
+                    next_item.download_url = f"/api/outputs/{res.output_path.name}"
+                    next_item.message = f"Done in {res.elapsed_seconds}s ({res.avg_fps} fps)"
+                except InterruptedError:
+                    next_item.status = "cancelled"
+                    next_item.message = "Cancelled"
+                    out_path.unlink(missing_ok=True)
+                    break
+                except Exception as exc:
+                    next_item.status = "error"
+                    next_item.error = str(exc)
+                    next_item.message = f"Error: {exc}"
+        finally:
+            with _QUEUE_LOCK:
+                _QUEUE_RUNNING = False
+
+    threading.Thread(target=queue_worker, daemon=True).start()
+    return {"ok": True, "queue": _queue_snapshot()}
+
+
+@app.get("/api/queue/events")
+async def api_queue_events() -> StreamingResponse:
+    async def event_gen():
+        last_payload = ""
+        while True:
+            snap = _queue_snapshot()
+            payload = json.dumps(snap, ensure_ascii=False)
+            if payload != last_payload:
+                yield f"data: {payload}\n\n"
+                last_payload = payload
+            if not snap["running"]:
+                break
+            await asyncio.sleep(0.35)
+
+    return StreamingResponse(event_gen(), media_type="text/event-stream")
 
 
 @app.get("/api/jobs/{job_id}")

@@ -1,7 +1,8 @@
-"""Zero-temp-file FFmpeg + DirectML streaming video upscaling, AI RF filtering, and 5s preview pipeline."""
+"""Zero-temp-file FFmpeg + DirectML streaming video upscaling, AI RF filtering, Game Styles, 9:16 vertical, audio/music, and 5s preview pipeline."""
 
 from __future__ import annotations
 
+import datetime
 import queue
 import subprocess
 import threading
@@ -18,7 +19,9 @@ from .game_style import (
     AnimeGANStyleEngine,
     GameHudRenderer,
     apply_anime_outlines,
+    apply_bodycam_post,
     apply_borderlands_pre,
+    apply_cyberpunk_post,
     apply_pixel_retro_post,
     apply_ps2_arcade_post,
 )
@@ -156,7 +159,6 @@ def build_pre_filters(info: VideoInfo, settings: UpscaleSettings, hw: HardwareIn
     elif settings.deinterlace == "on" or (settings.deinterlace == "auto" and info.is_interlaced):
         filters.append("bwdif=mode=send_frame:parity=auto:deint=all")
 
-    # Skip heavy FFmpeg denoise if FastDVDnet AI temporal denoiser is active (prevents double-smoothing)
     if settings.denoise != "off" and not settings.ai_denoise:
         if hw.has_atadenoise:
             if settings.denoise == "light":
@@ -197,23 +199,131 @@ def build_post_filters(settings: UpscaleSettings, hw: HardwareInfo) -> List[str]
     return filters
 
 
-def _compute_expected_frames(info: VideoInfo, settings: UpscaleSettings) -> Tuple[int, float]:
+def _compute_time_window(info: VideoInfo, settings: UpscaleSettings) -> Tuple[Optional[float], Optional[float], float]:
+    """Compute (start_sec, duration_sec, effective_duration) honoring preview or In/Out trim."""
+    if settings.preview_duration is not None:
+        start = max(0.0, min(settings.preview_start or 0.0, max(0.0, info.duration - 0.5))) if info.duration > 0 else (settings.preview_start or 0.0)
+        eff = min(settings.preview_duration, max(0.2, info.duration - start)) if info.duration > 0 else settings.preview_duration
+        return start, eff, eff
+
+    if settings.trim_start is not None or settings.trim_end is not None:
+        start = max(0.0, settings.trim_start or 0.0)
+        end = settings.trim_end if settings.trim_end is not None else info.duration
+        if info.duration > 0:
+            end = min(end, info.duration)
+        if end <= start + 0.1:
+            raise ValueError(f"Invalid trim range: start ({start:.1f}s) must be earlier than end ({end:.1f}s).")
+        dur = end - start
+        return start, dur, dur
+
+    return None, None, info.duration
+
+
+def _compute_expected_frames(info: VideoInfo, settings: UpscaleSettings) -> Tuple[int, float, Optional[float], Optional[float], float]:
     out_fps = info.fps * 2.0 if settings.deinterlace == "bob_60fps" else info.fps
     if settings.fps_boost_2x:
         out_fps *= 2.0
-    if settings.preview_duration is not None:
-        start = min(settings.preview_start or 0.0, max(0.0, info.duration - 0.5))
-        eff_dur = (
-            min(settings.preview_duration, max(0.2, info.duration - start))
-            if info.duration > 0
-            else settings.preview_duration
-        )
+    win_start, win_dur, eff_dur = _compute_time_window(info, settings)
+    if eff_dur > 0:
         total = max(1, int(round(eff_dur * out_fps)))
     else:
-        total = max(1, int(round(info.duration * out_fps))) if info.duration > 0 else max(1, info.nb_frames)
-        if info.duration <= 0 and settings.fps_boost_2x:
-            total *= 2
-    return total, out_fps
+        total = max(1, info.nb_frames * (2 if settings.fps_boost_2x else 1))
+    return total, out_fps, win_start, win_dur, eff_dur
+
+
+def _build_audio_inputs_and_args(
+    in_path: Path,
+    info: VideoInfo,
+    settings: UpscaleSettings,
+    win_start: Optional[float],
+    win_dur: Optional[float],
+    eff_dur: float,
+    video_input_is_pipe: bool,
+) -> Tuple[List[str], List[str]]:
+    """Return (extra_input_args, output_audio_args) supporting keep, mute, denoise, and music."""
+    mode = settings.audio_mode
+
+    if mode == "mute":
+        return [], ["-an"]
+
+    if mode == "music" and settings.music_path and Path(settings.music_path).exists():
+        extra_in = ["-stream_loop", "-1", "-i", str(Path(settings.music_path).resolve())]
+        fade = min(float(settings.music_fade), max(0.0, eff_dur * 0.4)) if eff_dur > 0 else float(settings.music_fade)
+        af_parts = [f"volume={settings.music_volume:.2f}"]
+        if fade > 0.05:
+            af_parts.append(f"afade=t=in:st=0:d={fade:.2f}")
+            if eff_dur > fade * 1.2:
+                fade_out_st = max(0.0, eff_dur - fade)
+                af_parts.append(f"afade=t=out:st={fade_out_st:.2f}:d={fade:.2f}")
+        audio_map = "1:a:0"
+        out_args = [
+            "-map", "0:v:0" if not video_input_is_pipe else "0:v:0",
+            "-map", audio_map,
+            "-af", ",".join(af_parts),
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-shortest",
+        ]
+        return extra_in, out_args
+
+    # Fallback / keep / denoise using source audio (if present)
+    if not info.has_audio:
+        return [], ["-an"]
+
+    extra_in: List[str] = []
+    if video_input_is_pipe:
+        if win_start is not None:
+            extra_in += ["-ss", f"{win_start:.3f}"]
+        if win_dur is not None:
+            extra_in += ["-t", f"{win_dur:.3f}"]
+        extra_in += ["-i", str(in_path)]
+        map_args = ["-map", "0:v:0", "-map", "1:a:0?"]
+    else:
+        map_args = []
+
+    af_args = ["-af", "highpass=f=120,lowpass=f=7500,afftdn=nf=-22"] if mode == "denoise" else []
+    shortest = ["-shortest"] if video_input_is_pipe else []
+    return extra_in, [*map_args, *af_args, "-c:a", "aac", "-b:a", "192k", *shortest]
+
+
+def _compose_vertical_blur(frame_rgb: np.ndarray, canvas_w: int, canvas_h: int) -> np.ndarray:
+    """Place crisp content frame centered inside a 9:16 vertical canvas with a fast blurred BG."""
+    content_h, content_w, _ = frame_rgb.shape
+    # Fast 1/8-res zoomed blur background (~3ms at 1080x1920!)
+    bg_small = cv2.resize(frame_rgb, (max(32, canvas_w // 8), max(48, canvas_h // 8)), interpolation=cv2.INTER_AREA)
+    bg_small = cv2.GaussianBlur(bg_small, (0, 0), sigmaX=7.5)
+    bg_small = np.clip(bg_small.astype(np.float32) * 0.48, 0, 255).astype(np.uint8)
+    canvas = cv2.resize(bg_small, (canvas_w, canvas_h), interpolation=cv2.INTER_LINEAR)
+
+    pad_y = max(0, (canvas_h - content_h) // 2)
+    pad_x = max(0, (canvas_w - content_w) // 2)
+    h_copy = min(content_h, canvas_h - pad_y)
+    w_copy = min(content_w, canvas_w - pad_x)
+    canvas[pad_y : pad_y + h_copy, pad_x : pad_x + w_copy] = frame_rgb[:h_copy, :w_copy]
+
+    # Subtle separator hairlines above/below the sharp FPV frame
+    if pad_y >= 2:
+        canvas[pad_y - 2 : pad_y, :] = 20
+    if pad_y + h_copy + 2 <= canvas_h:
+        canvas[pad_y + h_copy : pad_y + h_copy + 2, :] = 20
+    return canvas
+
+
+def _center_crop_aspect(frame_rgb: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
+    """Center-crop frame_rgb to match target_w/target_h aspect ratio before resizing."""
+    h, w, _ = frame_rgb.shape
+    target_ar = target_w / max(1.0, float(target_h))
+    cur_ar = w / max(1.0, float(h))
+    if cur_ar > target_ar:
+        new_w = max(2, int(round(h * target_ar)))
+        x0 = max(0, (w - new_w) // 2)
+        cropped = frame_rgb[:, x0 : x0 + new_w]
+    else:
+        new_h = max(2, int(round(w / target_ar)))
+        y0 = max(0, (h - new_h) // 2)
+        cropped = frame_rgb[y0 : y0 + new_h, :]
+    interp = cv2.INTER_AREA if cropped.shape[0] > target_h else cv2.INTER_LANCZOS4
+    return cv2.resize(cropped, (target_w, target_h), interpolation=interp)
 
 
 def _ensure_model_installed(
@@ -242,7 +352,7 @@ def upscale_video(
     cancel_event: Optional[threading.Event] = None,
     force_encoder: Optional[str] = None,
 ) -> RenderResult:
-    """Upscale an MP4 video with optional 2-stage AI RF interference filtering and DirectML AI SR."""
+    """Upscale an MP4 video with optional RF filter, Game Styles, 2x FPS, 9:16 vertical, trim & audio."""
     in_path = Path(input_path).resolve()
     out_path = Path(output_path).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -258,7 +368,7 @@ def upscale_video(
         settings.aspect_mode,
         info.display_aspect_ratio,
     )
-    total_frames, out_fps = _compute_expected_frames(info, settings)
+    total_frames, out_fps, win_start, win_dur, eff_dur = _compute_expected_frames(info, settings)
     encoder_used = resolve_encoder(force_encoder or settings.encoder, hw)
 
     def emit(stage: str, percent: float, frame: int, fps: float, eta: Optional[float], msg: str) -> None:
@@ -276,7 +386,6 @@ def upscale_video(
             )
 
     t0 = time.perf_counter()
-    # Pixel-retro uses intentional crisp nearest-neighbor pixel blocks instead of Real-ESRGAN smoothing
     use_ai_sr = (
         settings.engine == "directml"
         and settings.ai_blend > 0.001
@@ -284,6 +393,8 @@ def upscale_video(
     )
     use_rf_filter = bool(settings.rf_glitch_repair or settings.ai_denoise)
     use_game_fx = bool(settings.game_style != "none" or settings.game_hud != "off" or settings.fps_boost_2x)
+    is_vertical_blur = settings.aspect_mode == "vertical_9_16_blur"
+    is_vertical_crop = settings.aspect_mode == "vertical_9_16_crop"
 
     # =========================================================================
     # PATH 1: Pure Single-Process FFmpeg (Retro-Clean without AI/Game stages)
@@ -291,26 +402,56 @@ def upscale_video(
     if not use_ai_sr and not use_rf_filter and not use_game_fx:
         emit("upscaling", 0.0, 0, 0.0, None, f"Starting Clean Retro FPV ({canvas_w}×{canvas_h}, {encoder_used})...")
 
-        vf_parts = build_pre_filters(info, settings, hw)
-        vf_parts.append(f"scale={content_w}:{content_h}:flags=lanczos+accurate_rnd+full_chroma_int")
-        if canvas_w != content_w or canvas_h != content_h:
-            vf_parts.append(f"pad={canvas_w}:{canvas_h}:(ow-iw)/2:(oh-ih)/2:black")
-        vf_parts.append("setsar=1")
-        vf_parts.extend(build_post_filters(settings, hw))
+        pre_parts = build_pre_filters(info, settings, hw)
+        post_parts = build_post_filters(settings, hw)
 
         cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error"]
-        if settings.preview_start is not None:
-            cmd += ["-ss", f"{settings.preview_start:.3f}"]
+        if win_start is not None:
+            cmd += ["-ss", f"{win_start:.3f}"]
         cmd += ["-i", str(in_path)]
-        if settings.preview_duration is not None:
-            cmd += ["-t", f"{settings.preview_duration:.3f}"]
+        if win_dur is not None:
+            cmd += ["-t", f"{win_dur:.3f}"]
 
-        cmd += ["-vf", ",".join(vf_parts)]
-        cmd += build_encoder_args(encoder_used, settings.quality)
-        if info.has_audio:
-            cmd += ["-c:a", "aac", "-b:a", "192k"]
+        extra_audio_in, audio_out_args = _build_audio_inputs_and_args(
+            in_path, info, settings, win_start, win_dur, eff_dur, video_input_is_pipe=False
+        )
+        cmd += extra_audio_in
+
+        if is_vertical_blur:
+            pre_chain = (",".join(pre_parts) + ",") if pre_parts else ""
+            post_chain = "," + ",".join(post_parts) if post_parts else ""
+            fc = (
+                f"[0:v]{pre_chain}split=2[bg_src][fg_src];"
+                f"[bg_src]scale={canvas_w}:{canvas_h}:force_original_aspect_ratio=increase,"
+                f"crop={canvas_w}:{canvas_h},boxblur=24:4,eq=brightness=-0.22[bg];"
+                f"[fg_src]scale={content_w}:{content_h}:flags=lanczos+accurate_rnd+full_chroma_int[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1{post_chain}[vout]"
+            )
+            cmd += ["-filter_complex", fc]
+            if extra_audio_in:
+                # Audio args already have -map 0:v:0; replace with [vout]
+                audio_out_args = [a if a != "0:v:0" else "[vout]" for a in audio_out_args]
+            else:
+                cmd += ["-map", "[vout]"]
+                if settings.audio_mode != "mute" and info.has_audio:
+                    cmd += ["-map", "0:a?"]
         else:
-            cmd += ["-an"]
+            vf_parts = list(pre_parts)
+            if is_vertical_crop:
+                vf_parts.append(
+                    f"scale={canvas_w}:{canvas_h}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int"
+                )
+                vf_parts.append(f"crop={canvas_w}:{canvas_h}")
+            else:
+                vf_parts.append(f"scale={content_w}:{content_h}:flags=lanczos+accurate_rnd+full_chroma_int")
+                if canvas_w != content_w or canvas_h != content_h:
+                    vf_parts.append(f"pad={canvas_w}:{canvas_h}:(ow-iw)/2:(oh-ih)/2:black")
+            vf_parts.append("setsar=1")
+            vf_parts.extend(post_parts)
+            cmd += ["-vf", ",".join(vf_parts)]
+
+        cmd += build_encoder_args(encoder_used, settings.quality)
+        cmd += audio_out_args
         cmd += ["-movflags", "+faststart", "-progress", "pipe:1", str(out_path)]
 
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -373,7 +514,7 @@ def upscale_video(
         )
 
     # =========================================================================
-    # PATH 2: DirectML GPU Streaming Pipeline (RF-Filter + 60fps + Game + SR)
+    # PATH 2: DirectML GPU Streaming Pipeline (RF-Filter + 2x FPS + Game + SR)
     # =========================================================================
     rife_path: Optional[Path] = None
     fastdvd_path: Optional[Path] = None
@@ -425,7 +566,6 @@ def upscale_video(
             device_id=settings.dml_device_id,
         )
 
-    # Reuse RIFE DirectML session if already loaded by RF glitch repair
     fps_rife: Optional[RifeInterpolator] = None
     owns_fps_rife = False
     if settings.fps_boost_2x:
@@ -440,7 +580,16 @@ def upscale_video(
         anime_engine = AnimeGANStyleEngine(anime_path, device_id=settings.dml_device_id)
 
     hud_renderer: Optional[GameHudRenderer] = (
-        GameHudRenderer(settings.game_hud, fps=out_fps) if settings.game_hud != "off" else None
+        GameHudRenderer(
+            settings.game_hud,
+            fps=out_fps,
+            callsign=settings.game_hud_callsign,
+            show_crosshair=settings.game_hud_crosshair,
+            show_speed=settings.game_hud_speed,
+            show_timer=settings.game_hud_timer,
+        )
+        if settings.game_hud != "off"
+        else None
     )
 
     upscaler: Optional[DirectMLUpscaler] = None
@@ -456,11 +605,11 @@ def upscale_video(
     post_filters = build_post_filters(settings, hw)
 
     dec_cmd = [ffmpeg, "-hide_banner", "-loglevel", "error"]
-    if settings.preview_start is not None:
-        dec_cmd += ["-ss", f"{settings.preview_start:.3f}"]
+    if win_start is not None:
+        dec_cmd += ["-ss", f"{win_start:.3f}"]
     dec_cmd += ["-i", str(in_path)]
-    if settings.preview_duration is not None:
-        dec_cmd += ["-t", f"{settings.preview_duration:.3f}"]
+    if win_dur is not None:
+        dec_cmd += ["-t", f"{win_dur:.3f}"]
     if pre_filters:
         dec_cmd += ["-vf", ",".join(pre_filters)]
     dec_cmd += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -476,20 +625,15 @@ def upscale_video(
         "-r", f"{out_fps:.4f}",
         "-i", "-",
     ]
-    if info.has_audio:
-        if settings.preview_start is not None:
-            enc_cmd += ["-ss", f"{settings.preview_start:.3f}"]
-        if settings.preview_duration is not None:
-            enc_cmd += ["-t", f"{settings.preview_duration:.3f}"]
-        enc_cmd += ["-i", str(in_path), "-map", "0:v:0", "-map", "1:a:0?"]
 
+    extra_audio_in, audio_out_args = _build_audio_inputs_and_args(
+        in_path, info, settings, win_start, win_dur, eff_dur, video_input_is_pipe=True
+    )
+    enc_cmd += extra_audio_in
     if post_filters:
         enc_cmd += ["-vf", ",".join(post_filters)]
     enc_cmd += build_encoder_args(encoder_used, settings.quality)
-    if info.has_audio:
-        enc_cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
-    else:
-        enc_cmd += ["-an"]
+    enc_cmd += audio_out_args
     enc_cmd += ["-movflags", "+faststart", str(out_path)]
 
     dec_proc = subprocess.Popen(dec_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=4 * 1024 * 1024)
@@ -504,7 +648,7 @@ def upscale_video(
 
     frame_bytes = info.width * info.height * 3
     blend = float(settings.ai_blend)
-    need_pillarbox = canvas_w != content_w or canvas_h != content_h
+    need_pillarbox = (canvas_w != content_w or canvas_h != content_h) and not is_vertical_blur
     pad_x = (canvas_w - content_w) // 2
     pad_y = (canvas_h - content_h) // 2
     canvas_buf = np.zeros((canvas_h, canvas_w, 3), dtype=np.uint8) if need_pillarbox else None
@@ -520,9 +664,9 @@ def upscale_video(
 
     game_style = settings.game_style
     game_intensity = float(settings.game_intensity)
+    bodycam_base_dt = datetime.datetime.now()
 
-    # Overlap OpenCV resize/blend/post-game-FX/HUD + AMF pipe writes with DirectML GPU inference
-    post_queue: "queue.Queue[Optional[Tuple[np.ndarray, Optional[np.ndarray]]]]" = queue.Queue(maxsize=4)
+    post_queue: "queue.Queue[Optional[Tuple[int, np.ndarray, Optional[np.ndarray]]]]" = queue.Queue(maxsize=4)
     writer_error: List[BaseException] = []
 
     def post_writer() -> None:
@@ -532,28 +676,56 @@ def upscale_video(
                 item = post_queue.get()
                 if item is None:
                     break
-                clean_f, ai_f = item
+                f_idx, clean_f, ai_f = item
                 if game_style == "pixel_retro":
-                    final_content = apply_pixel_retro_post(clean_f, content_w, content_h, intensity=game_intensity)
+                    if is_vertical_crop:
+                        cropped_src = _center_crop_aspect(clean_f, content_w, content_h)
+                        final_content = apply_pixel_retro_post(cropped_src, content_w, content_h, intensity=game_intensity)
+                    else:
+                        final_content = apply_pixel_retro_post(clean_f, content_w, content_h, intensity=game_intensity)
                 elif ai_f is not None:
-                    if ai_f.shape[1] != content_w or ai_f.shape[0] != content_h:
+                    if is_vertical_crop:
+                        ai_resized = _center_crop_aspect(ai_f, content_w, content_h)
+                    elif ai_f.shape[1] != content_w or ai_f.shape[0] != content_h:
                         ai_resized = cv2.resize(ai_f, (content_w, content_h), interpolation=cv2.INTER_LINEAR)
                     else:
                         ai_resized = ai_f
 
                     if blend < 0.995:
-                        orig_resized = cv2.resize(clean_f, (content_w, content_h), interpolation=cv2.INTER_CUBIC)
+                        orig_resized = (
+                            _center_crop_aspect(clean_f, content_w, content_h)
+                            if is_vertical_crop
+                            else cv2.resize(clean_f, (content_w, content_h), interpolation=cv2.INTER_CUBIC)
+                        )
                         final_content = cv2.addWeighted(ai_resized, blend, orig_resized, 1.0 - blend, 0.0)
                     else:
                         final_content = ai_resized
                 else:
-                    final_content = cv2.resize(clean_f, (content_w, content_h), interpolation=cv2.INTER_LANCZOS4)
+                    final_content = (
+                        _center_crop_aspect(clean_f, content_w, content_h)
+                        if is_vertical_crop
+                        else cv2.resize(clean_f, (content_w, content_h), interpolation=cv2.INTER_LANCZOS4)
+                    )
 
                 # High-res post-upscale Game-Style effects
                 if game_style == "ps2_arcade":
                     final_content = apply_ps2_arcade_post(final_content, intensity=game_intensity)
+                elif game_style == "cyberpunk":
+                    final_content = apply_cyberpunk_post(final_content, intensity=game_intensity)
+                elif game_style == "bodycam":
+                    final_content = apply_bodycam_post(
+                        final_content,
+                        intensity=game_intensity,
+                        frame_idx=f_idx,
+                        fps=out_fps,
+                        callsign=settings.game_hud_callsign,
+                        show_stamp=settings.game_hud_timer,
+                        base_time=bodycam_base_dt,
+                    )
 
-                if need_pillarbox and canvas_buf is not None:
+                if is_vertical_blur:
+                    out_frame = _compose_vertical_blur(final_content, canvas_w, canvas_h)
+                elif need_pillarbox and canvas_buf is not None:
                     canvas_buf[pad_y : pad_y + content_h, pad_x : pad_x + content_w] = final_content
                     out_frame = canvas_buf
                 else:
@@ -608,7 +780,6 @@ def upscale_video(
             if writer_error:
                 raise writer_error[0]
 
-            # Pre-upscale Game-Style transformations (run fast at 480p -> upscaled sharply to 1440p/4K!)
             if anime_engine is not None:
                 styled = anime_engine.stylize(clean_frame, intensity=game_intensity)
                 if game_style == "anime_shinkai":
@@ -620,7 +791,7 @@ def upscale_video(
                 work_frame = clean_frame
 
             ai_frame = upscaler.upscale_frame(work_frame) if upscaler is not None else None
-            post_queue.put((work_frame, ai_frame))
+            post_queue.put((frames_done, work_frame, ai_frame))
             frames_done += 1
 
             if frames_done == 1 or frames_done % 3 == 0 or frames_done >= total_frames:
@@ -774,9 +945,18 @@ def render_preview(
         orig_vf.append("bwdif=mode=send_field:parity=auto:deint=all")
     elif preview_settings.deinterlace == "on" or (preview_settings.deinterlace == "auto" and info.is_interlaced):
         orig_vf.append("bwdif=mode=send_frame:parity=auto:deint=all")
-    orig_vf.append(f"scale={content_w}:{content_h}:flags=bilinear")
-    if canvas_w != content_w or canvas_h != content_h:
+
+    if preview_settings.aspect_mode == "vertical_9_16_crop":
+        orig_vf.append(f"scale={canvas_w}:{canvas_h}:force_original_aspect_ratio=increase:flags=bilinear")
+        orig_vf.append(f"crop={canvas_w}:{canvas_h}")
+    elif preview_settings.aspect_mode == "vertical_9_16_blur":
+        orig_vf.append(f"scale={content_w}:{content_h}:flags=bilinear")
         orig_vf.append(f"pad={canvas_w}:{canvas_h}:(ow-iw)/2:(oh-ih)/2:black")
+    else:
+        orig_vf.append(f"scale={content_w}:{content_h}:flags=bilinear")
+        if canvas_w != content_w or canvas_h != content_h:
+            orig_vf.append(f"pad={canvas_w}:{canvas_h}:(ow-iw)/2:(oh-ih)/2:black")
+
     orig_vf.append("setsar=1")
     orig_vf.append("format=yuv420p")
 

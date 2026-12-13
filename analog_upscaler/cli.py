@@ -167,9 +167,19 @@ def _apply_cli_overrides(
     game_style: Optional[str] = None,
     game_intensity: Optional[float] = None,
     game_hud: Optional[str] = None,
+    callsign: Optional[str] = None,
+    no_hud_crosshair: bool = False,
+    no_hud_speed: bool = False,
+    no_hud_timer: bool = False,
     fps_boost_2x: Optional[bool] = None,
+    trim_start: Optional[float] = None,
+    trim_end: Optional[float] = None,
+    audio_mode: Optional[str] = None,
+    music: Optional[Path] = None,
+    music_volume: Optional[float] = None,
+    music_fade: Optional[float] = None,
 ):
-    settings = get_preset_settings(preset)  # type: ignore[arg-type]
+    settings = get_preset_settings(preset)
     if resolution:
         settings.target_resolution = resolution  # type: ignore[assignment]
     if aspect:
@@ -206,17 +216,38 @@ def _apply_cli_overrides(
         settings.game_intensity = game_intensity
     if game_hud:
         settings.game_hud = game_hud  # type: ignore[assignment]
+    if callsign:
+        settings.game_hud_callsign = callsign
+    if no_hud_crosshair:
+        settings.game_hud_crosshair = False
+    if no_hud_speed:
+        settings.game_hud_speed = False
+    if no_hud_timer:
+        settings.game_hud_timer = False
     if fps_boost_2x is not None:
         settings.fps_boost_2x = fps_boost_2x
+    if trim_start is not None:
+        settings.trim_start = trim_start
+    if trim_end is not None:
+        settings.trim_end = trim_end
+    if audio_mode:
+        settings.audio_mode = audio_mode  # type: ignore[assignment]
+    if music is not None:
+        settings.audio_mode = "music"
+        settings.music_path = str(music.resolve())
+    if music_volume is not None:
+        settings.music_volume = music_volume
+    if music_fade is not None:
+        settings.music_fade = music_fade
     return settings
 
 
 @main.command()
 @click.argument("video", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("-o", "--output", type=click.Path(dir_okay=False, path_type=Path), default=None)
-@click.option("--preset", type=click.Choice(list(PRESETS.keys())), default="fpv-balanced", show_default=True)
+@click.option("--preset", default="fpv-balanced", show_default=True, help="Built-in or custom preset ID")
 @click.option("--resolution", type=click.Choice(["1080p", "1440p", "4k", "native_2x", "native_4x"]), default=None)
-@click.option("--aspect", type=click.Choice(["keep", "pillarbox_16_9", "stretch_16_9"]), default=None)
+@click.option("--aspect", type=click.Choice(["keep", "pillarbox_16_9", "stretch_16_9", "vertical_9_16_blur", "vertical_9_16_crop"]), default=None)
 @click.option("--encoder", type=click.Choice(["hevc_amf", "av1_amf", "h264_amf", "libx265", "libx264"]), default=None)
 @click.option("--quality", type=click.Choice(["balanced", "high", "archival"]), default=None)
 @click.option("--model", default=None, help="ONNX model ID (e.g. realesr-general-x4v3, real-esrgan-x2)")
@@ -230,10 +261,20 @@ def _apply_cli_overrides(
 @click.option("--rf-sensitivity", type=click.Choice(["low", "medium", "high"]), default=None, help="RF glitch detection sensitivity")
 @click.option("--ai-denoise/--no-ai-denoise", default=None, help="5-frame AI RF denoiser (FastDVDnet DirectML)")
 @click.option("--ai-denoise-sigma", type=click.IntRange(5, 50), default=None, help="FastDVDnet noise strength (5..50)")
-@click.option("--game-style", type=click.Choice(["none", "borderlands", "anime_shinkai", "anime_hayao", "ps2_arcade", "pixel_retro"]), default=None, help="Apply video-game visual style")
+@click.option("--game-style", type=click.Choice(["none", "borderlands", "anime_shinkai", "anime_hayao", "bodycam", "cyberpunk", "ps2_arcade", "pixel_retro"]), default=None, help="Apply video-game visual style")
 @click.option("--game-intensity", type=click.FloatRange(0.1, 1.0), default=None, help="Game style intensity (0.1..1.0)")
 @click.option("--game-hud", type=click.Choice(["off", "arcade", "scifi", "retro"]), default=None, help="Motion-reactive Game HUD overlay")
+@click.option("--callsign", default=None, help="Pilot callsign for HUD / Bodycam stamp (e.g. AIR65)")
+@click.option("--no-hud-crosshair", is_flag=True, help="Hide center crosshair in Game HUD")
+@click.option("--no-hud-speed", is_flag=True, help="Hide speed/score gauge in Game HUD")
+@click.option("--no-hud-timer", is_flag=True, help="Hide timer / Bodycam REC timestamp")
 @click.option("--fps-boost/--no-fps-boost", default=None, help="2× FPS interpolation via RIFE AI (e.g. 30 -> 60 fps)")
+@click.option("--trim-start", type=float, default=None, help="Trim start time in seconds")
+@click.option("--trim-end", type=float, default=None, help="Trim end time in seconds")
+@click.option("--audio-mode", type=click.Choice(["keep", "mute", "denoise", "music"]), default=None, help="Audio processing mode")
+@click.option("--music", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None, help="Background music file (MP3/WAV)")
+@click.option("--music-volume", type=click.FloatRange(0.0, 2.0), default=None, help="Music volume multiplier")
+@click.option("--music-fade", type=click.FloatRange(0.0, 10.0), default=None, help="Music fade-in/out duration in seconds")
 def upscale(
     video: Path,
     output: Optional[Path],
@@ -256,7 +297,17 @@ def upscale(
     game_style: Optional[str],
     game_intensity: Optional[float],
     game_hud: Optional[str],
+    callsign: Optional[str],
+    no_hud_crosshair: bool,
+    no_hud_speed: bool,
+    no_hud_timer: bool,
     fps_boost: Optional[bool],
+    trim_start: Optional[float],
+    trim_end: Optional[float],
+    audio_mode: Optional[str],
+    music: Optional[Path],
+    music_volume: Optional[float],
+    music_fade: Optional[float],
 ) -> None:
     """Upscale and enhance an analog FPV MP4 recording."""
     settings = _apply_cli_overrides(
@@ -279,12 +330,23 @@ def upscale(
         game_style=game_style,
         game_intensity=game_intensity,
         game_hud=game_hud,
+        callsign=callsign,
+        no_hud_crosshair=no_hud_crosshair,
+        no_hud_speed=no_hud_speed,
+        no_hud_timer=no_hud_timer,
         fps_boost_2x=fps_boost,
+        trim_start=trim_start,
+        trim_end=trim_end,
+        audio_mode=audio_mode,
+        music=music,
+        music_volume=music_volume,
+        music_fade=music_fade,
     )
     if output is None:
         style_tag = f"_{settings.game_style}" if settings.game_style != "none" else ""
         fps_tag = "_2xfps" if settings.fps_boost_2x else ""
-        output = OUTPUT_DIR / f"{video.stem}_{settings.preset}{style_tag}{fps_tag}_{settings.target_resolution}.mp4"
+        vert_tag = "_9x16" if settings.aspect_mode.startswith("vertical_") else ""
+        output = OUTPUT_DIR / f"{video.stem}_{settings.preset}{style_tag}{fps_tag}{vert_tag}_{settings.target_resolution}.mp4"
 
     rf_info = []
     if settings.rf_glitch_repair:
@@ -293,13 +355,14 @@ def upscale(
         rf_info.append(f"FastDVDnet(σ={settings.ai_denoise_sigma})")
     rf_str = ", ".join(rf_info) if rf_info else "Off"
     game_str = f"{settings.game_style} (HUD: {settings.game_hud}, 2×FPS: {'Yes' if settings.fps_boost_2x else 'No'})"
+    preset_label = PRESETS[settings.preset].name if settings.preset in PRESETS else settings.preset
 
     console.print(
         Panel.fit(
             f"[bold]{video.name}[/bold] → [cyan]{output.name}[/cyan]\n"
-            f"Preset: [green]{PRESETS[settings.preset].name}[/green] | "
+            f"Preset: [green]{preset_label}[/green] | "
             f"Target: {settings.target_resolution} ({settings.aspect_mode}) | "
-            f"Encoder: {settings.encoder}\n"
+            f"Encoder: {settings.encoder} | Audio: {settings.audio_mode}\n"
             f"RF Filter: [magenta]{rf_str}[/magenta] | Game Style: [yellow]{game_str}[/yellow]",
             title="FPV Analog Upscaler",
         )
@@ -339,7 +402,7 @@ def upscale(
 @click.option("--resolution", type=click.Choice(["1080p", "1440p", "4k", "native_2x", "native_4x"]), default=None)
 @click.option("--rf-glitch-repair/--no-rf-glitch-repair", default=None, help="AI RF dropout & tear-bar repair (RIFE)")
 @click.option("--ai-denoise/--no-ai-denoise", default=None, help="5-frame AI RF denoiser (FastDVDnet)")
-@click.option("--game-style", type=click.Choice(["none", "borderlands", "anime_shinkai", "anime_hayao", "ps2_arcade", "pixel_retro"]), default=None)
+@click.option("--game-style", type=click.Choice(["none", "borderlands", "anime_shinkai", "anime_hayao", "bodycam", "cyberpunk", "ps2_arcade", "pixel_retro"]), default=None)
 @click.option("--fps-boost/--no-fps-boost", default=None)
 @click.option("--sbs", is_flag=True, default=True, help="Also render a split-screen comparison MP4")
 def preview(

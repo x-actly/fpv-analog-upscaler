@@ -16,6 +16,8 @@ workspace_tmp/
 output/
 uploads/
 previews/
+music/
+user_presets.json
 
 # IDE & OS
 .vscode/
